@@ -159,7 +159,7 @@ const AREAS=[
 ];
 const DEF={socias:[],salas:[],fixas:[],checklist:[],atividades:[]};
 
-const S={recados:[],atas:[],avulsas:[],encontros:{},votacoes:[],cotAll:{},insc:[],itens:[],comp:null,dels:{},cfg:null,contas:[],reservas:[],forn:[],cham:[],prazos:[],chk:null,loaded:false,offline:false,readonly:false};
+const S={fotos:{},recados:[],atas:[],avulsas:[],encontros:{},votacoes:[],cotAll:{},insc:[],itens:[],comp:null,dels:{},cfg:null,contas:[],reservas:[],forn:[],cham:[],prazos:[],chk:null,loaded:false,offline:false,readonly:false};
 let unComp=null,unCot=null, db=null, mes=todayISO.slice(0,7), sala=null, unChk=null;
 let me='',viewAs='',fbUser=null,myEmail='',isAdmin=false;try{viewAs=localStorage.getItem('nl-veras')||''}catch(e){}
 const linkedSocia=()=>socias().find(s=>(s.email||'').trim().toLowerCase()===myEmail);
@@ -223,7 +223,7 @@ function render(){
   isAdmin=!!(fbUser&&S.cfg&&S.cfg.adminUid===fbUser.uid);
   if(isAdmin){const ad=socias().find(s=>s.id===cfg().admin);if(!socias().some(s=>s.nome===viewAs))viewAs='';me=viewAs||(ad?ad.nome:((socias()[0]||{}).nome||''));
     $('#mebox').innerHTML=`<span class="pill" style="background:var(--brand);color:#fff">Administradora</span><button class="lnk" data-act="sair">Sair</button><label class="row" style="gap:6px">Ver como <select id="veras">${socias().map(s=>`<option value="${esc(s.nome)}"${s.nome===me?' selected':''}>${esc(s.nome)}</option>`).join('')}</select></label>`;}
-  else{const ls=linkedSocia();me=ls?ls.nome:'';$('#mebox').innerHTML=(me?`<span>Olá, <b style="color:var(--ink)">${esc(me)}</b></span>`:'')+(fbUser?'<button class="lnk" data-act="sair">Sair</button>':'')}
+  else{const ls=linkedSocia();me=ls?ls.nome:'';$('#mebox').innerHTML=(me?`<span class="row" style="gap:8px">${av(me,30)}<b style="color:var(--ink)">${esc(me)}</b></span>`:'')+(fbUser?'<button class="lnk" data-act="sair">Sair</button>':'')}
   const ini=cfg().inicio;
   if(ini){if(mes<ini){mes=ini;subChk()}const qi=qKey(parseD(ini+'-01'));if(tri<qi)tri=qi}
   const r=route();
@@ -257,7 +257,7 @@ function inicio(){
     </section>
     <div style="display:grid;gap:18px;align-content:start">
       <section class="card"><div class="row sp"><h3>Quem cuida de quê</h3><a class="soft" href="#atividades">ver</a></div><p class="soft" style="margin:-6px 0 8px">${qNome(qKey(parseD(mes+'-01')))}</p>
-        ${(()=>{const k=qKey(parseD(mes+'-01'));const l=ativs().filter(a=>respAt(a.id,k));const mine=l.filter(a=>respAt(a.id,k)===me);return l.length?(mine.length?`<p style="margin:0 0 6px"><span class="pill p-terra">Suas: ${esc(mine.map(a=>a.nome).join(', '))}</span></p>`:'')+l.map((a,i)=>`<div class="row sp" style="padding:8px 0;border-top:${i?'1px solid var(--line)':'0'}"><b style="font-weight:500">${esc(a.nome)}</b><span class="row" style="gap:6px"><span class="dot" style="background:${corDe(respAt(a.id,k))}"></span>${esc(respAt(a.id,k))}</span></div>`).join(''):`<p class="empty">${isAdmin?'Você ainda não distribuiu as atividades deste trimestre. <a href="#atividades">Distribuir</a>':'A administradora ainda não distribuiu as atividades deste trimestre.'}</p>`})()}
+        ${(()=>{const k=qKey(parseD(mes+'-01'));const l=ativs().filter(a=>respAt(a.id,k));const mine=l.filter(a=>respAt(a.id,k)===me);return l.length?(mine.length?`<p style="margin:0 0 6px"><span class="pill p-terra">Suas: ${esc(mine.map(a=>a.nome).join(', '))}</span></p>`:'')+l.map((a,i)=>`<div class="row sp" style="padding:8px 0;border-top:${i?'1px solid var(--line)':'0'}"><b style="font-weight:500">${esc(a.nome)}</b><span class="row" style="gap:6px">${av(respAt(a.id,k))}${esc(respAt(a.id,k))}</span></div>`).join(''):`<p class="empty">${isAdmin?'Você ainda não distribuiu as atividades deste trimestre. <a href="#atividades">Distribuir</a>':'A administradora ainda não distribuiu as atividades deste trimestre.'}</p>`})()}
       </section>
       ${S.recados.length?`<section class="card"><div class="row sp"><h3>Mural</h3><a class="soft" href="#mural">ver</a></div><ul class="list">${S.recados.slice().sort((a,b)=>(b.fixado?1:0)-(a.fixado?1:0)||(b.em||'').localeCompare(a.em||'')).slice(0,3).map(x=>`<li><span class="grow">${esc(x.texto.length>120?x.texto.slice(0,120)+'…':x.texto)}<br><span class="soft">${esc(x.por||'')}</span></span></li>`).join('')}</ul></section>`:''}
       <section class="card"><div class="row sp"><h3>Contas a pagar</h3><a class="soft" href="#financas">ver todas</a></div>
@@ -307,7 +307,7 @@ function financas(){
     ${lista.length?`<div><table class="stack"><thead><tr><th>Conta</th><th>Vencimento</th><th class="n">Valor</th><th>Situação</th><th></th></tr></thead><tbody>${lista.map(x=>`<tr><td><b>${esc(x.desc)}</b>${x.pago&&x.pagoPor?`<br><span class="soft">paga por ${esc(x.pagoPor)}</span>`:''}</td><td>${fmtD(x.venc)}</td><td class="n">${brl(x.valor)}</td><td>${statusConta(x)}</td><td class="n">${x.pago?'':`<button class="lnk" data-pagar="${esc(x.id)}">Paguei</button>`}<button class="lnk" data-conta="${esc(x.id)}">Editar</button></td></tr>`).join('')}</tbody></table></div>`:`<p class="empty">Nenhuma conta em ${mesNome(mes)}. Use “Lançar contas fixas” para trazer aluguel, condomínio e as demais de uma vez.</p>`}
     </section>
     <section class="card hero"><div class="row sp"><h3>Cotas de ${MESES[Number(mes.slice(5))-1]}</h3><span class="soft">${ls.filter(l=>l.r).length} de ${ls.length} pagas</span></div>
-      ${ls.length?ls.map(l=>`<div class="area"><b class="row" style="gap:8px"><span class="dot" style="background:${corDe(l.x.nome)}"></span>${esc(l.x.nome)}</b><b>${brl(l.c.total)}</b><span class="soft">${l.c.it.map(i=>esc(i[0])+' '+brl(i[1])).join(' + ')}${l.r?`<br>recebida em ${esc(fmtD(l.r.em))}`:''}</span><span style="text-align:right">${l.r?`<button class="lnk" style="color:var(--ok)" data-cota="${esc(l.x.id)}" aria-label="Desmarcar cota de ${esc(l.x.nome)}">✓ Recebida</button>`:`<button class="lnk" style="color:var(--acc)" data-cota="${esc(l.x.id)}">Marcar recebida</button>`}</span></div>`).join(''):`<p class="soft">Nenhuma cota para ${mesNome(mes)}. As cotas de cada sócia ficam em Ajustes.</p>`}
+      ${ls.length?ls.map(l=>`<div class="area"><b class="row" style="gap:8px">${av(l.x.nome)}${esc(l.x.nome)}</b><b>${brl(l.c.total)}</b><span class="soft">${l.c.it.map(i=>esc(i[0])+' '+brl(i[1])).join(' + ')}${l.r?`<br>recebida em ${esc(fmtD(l.r.em))}`:''}</span><span style="text-align:right">${l.r?`<button class="lnk" style="color:var(--ok)" data-cota="${esc(l.x.id)}" aria-label="Desmarcar cota de ${esc(l.x.nome)}">✓ Recebida</button>`:`<button class="lnk" style="color:var(--acc)" data-cota="${esc(l.x.id)}">Marcar recebida</button>`}</span></div>`).join(''):`<p class="soft">Nenhuma cota para ${mesNome(mes)}. As cotas de cada sócia ficam em Ajustes.</p>`}
     </section>
   </div>
   ${(()=>{const ano=mes.slice(0,4),rows=caixaAno(ano);if(!rows.length)return '';const t=rows.reduce((a,r)=>({cot:a.cot+r.cot,nel:a.nel+r.nel,sai:a.sai+r.sai}),{cot:0,nel:0,sai:0});
@@ -318,6 +318,11 @@ function financas(){
   <p class="soft">Conta só o que foi marcado como recebido ou pago.</p></section>`})()}`;
 }
 
+function av(nome,tam){tam=tam||22;const so=socias().find(x=>x.nome===nome);const f=so&&S.fotos[so.id];
+  if(f&&/^data:image\/(jpeg|png|webp);base64,/.test(f))return `<img src="${f}" alt="" style="width:${tam}px;height:${tam}px;border-radius:50%;object-fit:cover;flex:none;vertical-align:middle">`;
+  const ini=(nome||'?').trim().split(/\s+/).map(p=>p[0]).slice(0,2).join('').toUpperCase();
+  return tam>=30?`<span style="width:${tam}px;height:${tam}px;border-radius:50%;background:${corDe(nome)};color:#fff;display:inline-grid;place-items:center;font-weight:600;font-size:${Math.round(tam*.4)}px;flex:none">${esc(ini)}</span>`:`<span class="dot" style="background:${corDe(nome)};width:${Math.min(tam,14)}px;height:${Math.min(tam,14)}px"></span>`}
+function fotoArquivo(file){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=240;const m=Math.min(im.width,im.height);c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,240,240);ok(c.toDataURL('image/jpeg',.82))};im.onerror=no;im.src=r.result};r.onerror=no;r.readAsDataURL(file)})}
 const DOW=d=>{const w=parseD(d).getDay();return w===0?7:w};
 function baixar(nome,texto,tipo){try{const b=new Blob([texto],{type:tipo||'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nome;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}catch(e){toast('Não consegui gerar o arquivo.')}}
 const fmtDH=iso=>{try{return new Date(iso).toLocaleString('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
@@ -354,7 +359,7 @@ function vMural(){
   <div class="g2">
     <div>
       <section class="card hero" style="margin-bottom:18px"><div class="row sp"><h3>Recados</h3><button class="pri" data-act="novo-recado">Novo recado</button></div>
-        ${rec.length?`<ul class="list">${rec.slice(0,40).map(x=>`<li style="align-items:flex-start"><span class="dot" style="background:${corDe(x.por)};margin-top:8px"></span><span class="grow">${x.fixado?'<span class="pill p-terra" style="margin-bottom:4px">Fixado</span><br>':''}<span style="white-space:pre-wrap">${esc(x.texto)}</span><br><span class="soft">${esc(x.por||'')} · ${esc(fmtDH(x.em))}</span></span>${isAdmin||x.por===me?`<span style="display:grid"><button class="lnk" data-recfix="${esc(x.id)}">${x.fixado?'Desafixar':'Fixar'}</button><button class="lnk" style="color:var(--bad)" data-recdel="${esc(x.id)}">Apagar</button></span>`:''}</li>`).join('')}</ul>`:'<p class="soft">Nenhum recado ainda.</p>'}
+        ${rec.length?`<ul class="list">${rec.slice(0,40).map(x=>`<li style="align-items:flex-start">${av(x.por,36)}<span class="grow">${x.fixado?'<span class="pill p-terra" style="margin-bottom:4px">Fixado</span><br>':''}<span style="white-space:pre-wrap">${esc(x.texto)}</span><br><span class="soft">${esc(x.por||'')} · ${esc(fmtDH(x.em))}</span></span>${isAdmin||x.por===me?`<span style="display:grid"><button class="lnk" data-recfix="${esc(x.id)}">${x.fixado?'Desafixar':'Fixar'}</button><button class="lnk" style="color:var(--bad)" data-recdel="${esc(x.id)}">Apagar</button></span>`:''}</li>`).join('')}</ul>`:'<p class="soft">Nenhum recado ainda.</p>'}
       </section>
       <section><div class="row sp" style="margin-bottom:10px"><h3>Votações</h3><button data-act="nova-votacao">Propor votação</button></div>
         ${ab.length?ab.map(votoCard).join(''):'<p class="empty">Nenhuma votação aberta.</p>'}
@@ -373,7 +378,7 @@ function avulsasHTML(){
   const l=S.avulsas.filter(a=>(a.data||'')>=todayISO).sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora));
   return `<section class="card" style="margin-top:18px"><div class="row sp" style="margin-bottom:8px"><h3>Reservas avulsas</h3><button class="pri" data-act="nova-avulsa">Reservar uma data</button></div>
   <p class="soft" style="margin-top:-6px">Para um horário só numa data, fora dos fixos da semana.</p>
-  ${l.length?`<table class="stack"><thead><tr><th>Data</th><th>Horário</th><th>Sala</th><th>Sócia</th><th></th></tr></thead><tbody>${l.map(a=>`<tr><td><b>${esc(fmtD(a.data))}</b> <span class="soft">${DIAS[DOW(a.data)-1]||'Dom'}</span></td><td>${esc(a.hora)}h às ${pad(Number(a.hora)+(Number(a.dur)||1))}h</td><td>${esc(salaN(a.sala))}</td><td><span class="row" style="gap:6px"><span class="dot" style="background:${corDe(a.socia)}"></span>${esc(a.socia)}</span>${a.obs?`<br><span class="soft">${esc(a.obs)}</span>`:''}</td><td class="n">${isAdmin||a.socia===me?`<button class="lnk" style="color:var(--bad)" data-avudel="${esc(a.id)}">Cancelar</button>`:''}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Nenhuma reserva avulsa marcada.</p>'}</section>`;
+  ${l.length?`<table class="stack"><thead><tr><th>Data</th><th>Horário</th><th>Sala</th><th>Sócia</th><th></th></tr></thead><tbody>${l.map(a=>`<tr><td><b>${esc(fmtD(a.data))}</b> <span class="soft">${DIAS[DOW(a.data)-1]||'Dom'}</span></td><td>${esc(a.hora)}h às ${pad(Number(a.hora)+(Number(a.dur)||1))}h</td><td>${esc(salaN(a.sala))}</td><td><span class="row" style="gap:6px">${av(a.socia)}${esc(a.socia)}</span>${a.obs?`<br><span class="soft">${esc(a.obs)}</span>`:''}</td><td class="n">${isAdmin||a.socia===me?`<button class="lnk" style="color:var(--bad)" data-avudel="${esc(a.id)}">Cancelar</button>`:''}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Nenhuma reserva avulsa marcada.</p>'}</section>`;
 }
 function vSalas(){
   const salasL=cfg().salas||[];
@@ -383,11 +388,11 @@ function vSalas(){
   const uso={};S.reservas.forEach(r=>uso[r.socia]=(uso[r.socia]||0)+1);
   return `<h2>Agenda das salas</h2><p class="lead">Horários fixos da semana. Toque num horário livre para reservar em seu nome; toque no seu para liberar.${isAdmin?' Como administradora, você reserva no nome de quem estiver em “Ver como” e pode mudar qualquer horário.':''}</p>
   <div class="tabs2">${salasL.map(s=>`<button data-sala="${esc(s.id)}" class="${s.id===sala?'on':''}">${esc(s.nome)}</button>`).join('')}</div>
-  ${(()=>{const sl=salasL.find(s=>s.id===sala);return sl&&sl.resp?`<p class="row soft" style="gap:6px;margin:0 0 12px"><span class="dot" style="background:${corDe(sl.resp)}"></span>Responsável pela sala: <b style="color:var(--ink)">${esc(sl.resp)}</b></p>`:''})()}
+  ${(()=>{const sl=salasL.find(s=>s.id===sala);return sl&&sl.resp?`<p class="row soft" style="gap:6px;margin:0 0 12px">${av(sl.resp)}Responsável pela sala: <b style="color:var(--ink)">${esc(sl.resp)}</b></p>`:''})()}
   <div class="card"><div class="scroll"><table class="agenda"><thead><tr><th></th>${DIAS.map(d=>`<th>${d}</th>`).join('')}</tr></thead><tbody>
   ${HORAS.map(h=>`<tr><td class="h">${h}h</td>${DIAS.map((d,i)=>{const r=mapa[(i+1)+'_'+h];return r?`<td><button class="slot taken${r.socia===me?' mine':''}" style="background:${corDe(r.socia)}" data-slot="${i+1}_${h}" title="${esc(r.socia)}">${esc(r.socia)}</button></td>`:`<td><button class="slot" data-slot="${i+1}_${h}" aria-label="${d} ${h}h livre">livre</button></td>`}).join('')}</tr>`).join('')}
   </tbody></table></div>
-  <div class="row" style="margin-top:12px;gap:16px">${socias().map(s=>`<span class="row soft" style="gap:6px"><span class="dot" style="background:${corDe(s.nome)}"></span>${esc(s.nome)}: ${uso[s.nome]||0}h/semana</span>`).join('')}</div></div>${avulsasHTML()}`;
+  <div class="row" style="margin-top:12px;gap:16px">${socias().map(s=>`<span class="row soft" style="gap:6px">${av(s.nome)}${esc(s.nome)}: ${uso[s.nome]||0}h/semana</span>`).join('')}</div></div>${avulsasHTML()}`;
 }
 
 function vCompras(){
@@ -462,10 +467,10 @@ function atividades(){
   return `<div class="row sp" style="margin-bottom:6px"><h2>Atividades</h2><div class="mnav"><button data-tri="-1" aria-label="Trimestre anterior"${cfg().inicio&&tri<=qKey(parseD(cfg().inicio+'-01'))?' disabled style="opacity:.35"':''}>‹</button><b>${qNome(tri)}</b><button data-tri="1" aria-label="Próximo trimestre">›</button></div></div>
   <p class="lead">${isAdmin?'Escolha quem cuida de cada atividade neste trimestre. Cada mudança é salva na hora.':'Quem cuida de cada atividade neste trimestre, definido pela administradora.'} <span class="soft">(${qMeses(tri)})</span></p>
   <div class="g2">
-    <section class="card">${ativs().length?`<table><thead><tr><th>Atividade</th><th>Responsável</th></tr></thead><tbody>${ativs().map(a=>`<tr><td><b style="font-weight:500">${esc(a.nome)}</b></td><td>${isAdmin?`<select data-deleg="${esc(a.id)}" aria-label="Responsável por ${esc(a.nome)}"><option value="">sem responsável</option>${socias().map(x=>`<option value="${esc(x.id)}"${at[a.id]===x.id?' selected':''}>${esc(x.nome)}</option>`).join('')}</select>`:(respAt(a.id,tri)?`<span class="row" style="gap:6px"><span class="dot" style="background:${corDe(respAt(a.id,tri))}"></span>${esc(respAt(a.id,tri))}</span>`:'<span class="soft">sem responsável</span>')}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Nenhuma atividade cadastrada. Adicione em Ajustes.</p>'}
+    <section class="card">${ativs().length?`<table><thead><tr><th>Atividade</th><th>Responsável</th></tr></thead><tbody>${ativs().map(a=>`<tr><td><b style="font-weight:500">${esc(a.nome)}</b></td><td>${isAdmin?`<select data-deleg="${esc(a.id)}" aria-label="Responsável por ${esc(a.nome)}"><option value="">sem responsável</option>${socias().map(x=>`<option value="${esc(x.id)}"${at[a.id]===x.id?' selected':''}>${esc(x.nome)}</option>`).join('')}</select>`:(respAt(a.id,tri)?`<span class="row" style="gap:6px">${av(respAt(a.id,tri))}${esc(respAt(a.id,tri))}</span>`:'<span class="soft">sem responsável</span>')}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Nenhuma atividade cadastrada. Adicione em Ajustes.</p>'}
     ${isAdmin?'<div class="row" style="margin-top:14px"><button data-act="copiar-tri">Copiar do trimestre anterior</button></div>':''}</section>
     <section class="card hero"><h3>${isAdmin&&me===((socias().find(x=>x.id===cfg().admin)||{}).nome)?'Por sócia':'Suas atividades'}</h3>
-      ${isAdmin&&me===((socias().find(x=>x.id===cfg().admin)||{}).nome)?socias().map(x=>`<div class="area"><b class="row" style="gap:8px"><span class="dot" style="background:${corDe(x.nome)}"></span>${esc(x.nome)}</b><b>${carga[x.nome]||0}</b><span class="soft" style="grid-column:1/-1">${esc(ativs().filter(a=>respAt(a.id,tri)===x.nome).map(a=>a.nome).join(', ')||'nenhuma')}</span></div>`).join(''):(minhas.length?`<ul class="list">${minhas.map(a=>`<li>${esc(a.nome)}</li>`).join('')}</ul>`:'<p class="soft">Nenhuma atividade com você neste trimestre.</p>')}
+      ${isAdmin&&me===((socias().find(x=>x.id===cfg().admin)||{}).nome)?socias().map(x=>`<div class="area"><b class="row" style="gap:8px">${av(x.nome)}${esc(x.nome)}</b><b>${carga[x.nome]||0}</b><span class="soft" style="grid-column:1/-1">${esc(ativs().filter(a=>respAt(a.id,tri)===x.nome).map(a=>a.nome).join(', ')||'nenhuma')}</span></div>`).join(''):(minhas.length?`<ul class="list">${minhas.map(a=>`<li>${esc(a.nome)}</li>`).join('')}</ul>`:'<p class="soft">Nenhuma atividade com você neste trimestre.</p>')}
     </section>
   </div>`;
 }
@@ -485,7 +490,7 @@ function vMinha(){
   const cotP=cotas().filter(l=>!l.r);
   const compF=(()=>{const f=((S.comp||{}).feitos)||{};const all=[...S.itens.map(x=>x.id),...(((S.comp||{}).avulsos)||[]).map(x=>x.id)];return all.filter(id=>!f[id]).length})();
   const nt=itens.filter(i=>!feitos[i.id]).length+ch.length;
-  return `<div class="row sp" style="margin-bottom:6px"><h2>Olá, ${esc(me.split(' ')[0])}</h2>${mnav()}</div>
+  return `<div class="row sp" style="margin-bottom:6px"><div class="row" style="gap:14px"><label style="position:relative;cursor:pointer" title="Trocar foto">${av(me,64)}<input type="file" id="fotoin" accept="image/*" hidden><span style="position:absolute;right:-4px;bottom:-4px;background:var(--card);border:1px solid var(--line);border-radius:99px;font-size:12px;padding:1px 7px;color:var(--soft)">foto</span></label><h2 style="margin:0">Olá, ${esc(me.split(' ')[0])}</h2></div>${mnav()}</div>
   <p class="lead">O que é seu em ${mesNome(mes)}. ${nt?`Você tem <b>${nt}</b> coisa${nt>1?'s':''} para fazer.`:'Nada pendente com você.'}</p>
   <div class="g2">
     <section class="card hero"><h3>Suas tarefas</h3>
@@ -515,7 +520,7 @@ function vImportar(){
 function acessos(){
   if(!isAdmin)return '';
   return `<section class="card"><h3>Acessos</h3><p class="soft" style="margin-top:-6px">Cada sócia entra com o e-mail cadastrado aqui e a senha criada no Firebase. Edite a sócia para colocar o e-mail.</p>
-  <ul class="list">${socias().map(s=>`<li><span class="dot" style="background:${corDe(s.nome)}"></span><span class="grow">${esc(s.nome)}<br><span class="soft">${s.id===cfg().admin?'administradora · ':''}${s.email?esc(s.email):'sem e-mail'}</span></span></li>`).join('')}</ul></section>`;
+  <ul class="list">${socias().map(s=>`<li>${av(s.nome)}<span class="grow">${esc(s.nome)}<br><span class="soft">${s.id===cfg().admin?'administradora · ':''}${s.email?esc(s.email):'sem e-mail'}</span></span></li>`).join('')}</ul></section>`;
 }
 function ajustes(){
   const c=cfg();const hoje=new Date();const prox=new Date(hoje.getFullYear(),hoje.getMonth()+3,1);
@@ -523,7 +528,7 @@ function ajustes(){
   <div class="grid${isAdmin?'':' ro'}">${acessos()}
     <section class="card hero"><h3>Backup</h3><p class="soft" style="margin-top:-6px">Baixa todos os dados num arquivo. Guarde de vez em quando, por exemplo uma vez por mês, num lugar seguro.</p><button class="pri" data-act="backup">Baixar backup agora</button></section>
     <section class="card"><div class="row sp"><h3>Sócias</h3><button data-act="nova-socia">Adicionar</button></div>
-      ${c.socias.length?`<ul class="list">${c.socias.map((s,i)=>`<li><span class="dot" style="background:${corDe(s.nome)}"></span><span class="grow">${esc(s.nome)}<br><span class="soft">${(()=>{const c=cotaDe(s,s.desde||mes);return c?`cota ${brl(c.total)}${s.desde?' desde '+esc(mesNome(s.desde)):''}`:'sem cota'})()}</span></span><button class="lnk" data-socia="${i}">Editar</button></li>`).join('')}</ul>`:'<p class="empty">Nenhuma sócia cadastrada.</p>'}
+      ${c.socias.length?`<ul class="list">${c.socias.map((s,i)=>`<li>${av(s.nome)}<span class="grow">${esc(s.nome)}<br><span class="soft">${(()=>{const c=cotaDe(s,s.desde||mes);return c?`cota ${brl(c.total)}${s.desde?' desde '+esc(mesNome(s.desde)):''}`:'sem cota'})()}</span></span><button class="lnk" data-socia="${i}">Editar</button></li>`).join('')}</ul>`:'<p class="empty">Nenhuma sócia cadastrada.</p>'}
     </section>
     <section class="card"><div class="row sp"><h3>Salas</h3><button data-act="nova-sala">Adicionar</button></div>
       ${c.salas.length?`<ul class="list">${c.salas.map((s,i)=>`<li><span class="grow">${esc(s.nome)}${s.resp?`<br><span class="soft">responsável: ${esc(s.resp)}</span>`:''}</span><button class="lnk" data-salaed="${i}">Editar</button></li>`).join('')}</ul>`:'<p class="empty">Nenhuma sala cadastrada.</p>'}
@@ -672,6 +677,7 @@ let dataUnsubs=[];
 function startData(){
   dataUnsubs.forEach(u=>u());dataUnsubs=[];const unsubs=dataUnsubs;
   const sub=(col,key)=>unsubs.push(db.collection(col).onSnapshot(s=>{S[key]=toArr(s);render()},()=>{}));
+  unsubs.push(db.collection('fotos').onSnapshot(s=>{const o={};s.docs.forEach(d=>{const v=d.data();if(v&&v.img)o[d.id]=v.img});S.fotos=o;render()},()=>{}));
   sub('recados','recados');sub('atas','atas');sub('avulsas','avulsas');sub('votacoes','votacoes');
   unsubs.push(db.collection('encontros').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.encontros=o;render()},()=>{}));
   unsubs.push(db.collection('cotas').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.cotAll=o;render()},()=>{}));
@@ -680,6 +686,7 @@ function startData(){
   subChk();
 }
 document.addEventListener('change',async e=>{
+  if(e.target.id==='fotoin'){const f=e.target.files[0];if(!f)return;const id=meuId();if(!id)return;try{const url=await fotoArquivo(f);toast('Salvando a foto…');if(await put('fotos',id,{img:url,em:new Date().toISOString()}))toast('Foto atualizada.')}catch(err){toast('Não consegui usar essa imagem. Tente uma foto JPG ou PNG.')}return}
   if(e.target.id!=='impfile')return;const f=e.target.files[0];if(!f)return;const msg=$('#impmsg');
   try{
     const j=JSON.parse(await f.text());const cols=j.colecoes;if(!cols||!cols.config||!cols.config.geral)throw new Error('formato');
