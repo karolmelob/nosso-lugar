@@ -212,7 +212,7 @@ const optsSocias=(vazio)=>[...(vazio?[['',vazio]]:[]),...socias().map(s=>s.nome)
 
 /* ---------- views ---------- */
 const views={minha:vMinha,inicio,atividades,compras:vCompras,nel:vNel,financas,salas:vSalas,fornecedores,prazos:vPrazos,ajustes};
-function pode(v){if(isAdmin||!me)return true;const k=qKey(parseD(mes+'-01'));const t=id=>respAt(id,k)===me;if(v==='financas')return t('fin')||t('cot');if(v==='prazos')return t('doc');return true}
+function pode(v){if(isAdmin||!me)return true;const k=qKey(parseD(mes+'-01'));const t=id=>respAt(id,k)===me;if(v==='ajustes')return false;if(v==='financas')return t('fin')||t('cot');if(v==='prazos')return t('doc');return true}
 function route(){const h=location.hash.slice(1);return views[h]&&pode(h)?h:(isAdmin?'inicio':'minha')}
 function render(){
   if(!fbUser)return;
