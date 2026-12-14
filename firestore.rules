@@ -26,10 +26,9 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Dados do dia a dia: todas as sócias leem e alteram.
+    // Dados do dia a dia (contas, salas, compras, mural etc.): todas as sócias leem e alteram.
     match /{col}/{id} {
-      allow read, write: if canUse() && col in ['contas', 'reservas', 'fornecedores', 'chamados', 'prazos',
-        'checklist', 'cotas', 'compras', 'itensCompra', 'inscricoes'];
+      allow read, write: if canUse() && !(col in ['config', 'delegacoes']);
     }
   }
 }
