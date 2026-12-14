@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function cfgPath() { return /databases/$(database)/documents/config/geral; }
+    function hasCfg() { return exists(cfgPath()); }
+    function isAdmin() {
+      return request.auth != null && hasCfg() && get(cfgPath()).data.adminUid == request.auth.uid;
+    }
+    function isMember() {
+      return request.auth != null && request.auth.token.email != null && hasCfg()
+        && request.auth.token.email.lower() in get(cfgPath()).data.emails;
+    }
+    function canUse() { return isAdmin() || isMember(); }
+
+    // Configuração geral: todas as sócias leem, só a administradora altera.
+    // Antes de existir, quem estiver logada pode criá-la (importação inicial) e vira a administradora.
+    match /config/geral {
+      allow read: if canUse() || (request.auth != null && !hasCfg());
+      allow create: if request.auth != null && !hasCfg() && request.resource.data.adminUid == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // Divisão das atividades: todas leem, só a administradora altera.
+    match /delegacoes/{id} {
+      allow read: if canUse();
+      allow write: if isAdmin();
+    }
+
+    // Dados do dia a dia: todas as sócias leem e alteram.
+    match /{col}/{id} {
+      allow read, write: if canUse() && col in ['contas', 'reservas', 'fornecedores', 'chamados', 'prazos',
+        'checklist', 'cotas', 'compras', 'itensCompra', 'inscricoes'];
+    }
+  }
+}
