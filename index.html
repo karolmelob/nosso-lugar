@@ -218,7 +218,7 @@ function render(){
   if(!fbUser)return;
 
   isAdmin=!!(fbUser&&S.cfg&&S.cfg.adminUid===fbUser.uid);
-  if(isAdmin){const ad=socias().find(s=>s.id===cfg().admin);if(!socias().some(s=>s.nome===viewAs))viewAs='';me=viewAs||(ad?ad.nome:'');
+  if(isAdmin){const ad=socias().find(s=>s.id===cfg().admin);if(!socias().some(s=>s.nome===viewAs))viewAs='';me=viewAs||(ad?ad.nome:((socias()[0]||{}).nome||''));
     $('#mebox').innerHTML=`<span class="pill" style="background:var(--brand);color:#fff">Administradora</span><button class="lnk" data-act="sair">Sair</button><label class="row" style="gap:6px">Ver como <select id="veras">${socias().map(s=>`<option value="${esc(s.nome)}"${s.nome===me?' selected':''}>${esc(s.nome)}</option>`).join('')}</select></label>`;}
   else{const ls=linkedSocia();me=ls?ls.nome:'';$('#mebox').innerHTML=(me?`<span>Olá, <b style="color:var(--ink)">${esc(me)}</b></span>`:'')+(fbUser?'<button class="lnk" data-act="sair">Sair</button>':'')}
   const ini=cfg().inicio;
