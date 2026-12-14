@@ -118,6 +118,7 @@ dialog label.cb{display:flex;align-items:center;gap:10px}dialog label.cb input{w
       <a href="#minha">Minha página</a>
       <a href="#inicio">Este mês</a>
       <a href="#mural">Mural</a>
+      <a href="#insta">Instagram</a>
       <a href="#atividades">Atividades</a>
       <a href="#compras">Compras</a>
       <a href="#nel">Nós entre Linhas</a>
@@ -159,7 +160,7 @@ const AREAS=[
 ];
 const DEF={socias:[],salas:[],fixas:[],checklist:[],atividades:[]};
 
-const S={fotos:{},recados:[],atas:[],avulsas:[],encontros:{},votacoes:[],cotAll:{},insc:[],itens:[],comp:null,dels:{},cfg:null,contas:[],reservas:[],forn:[],cham:[],prazos:[],chk:null,loaded:false,offline:false,readonly:false};
+const S={posts:[],fotos:{},recados:[],atas:[],avulsas:[],encontros:{},votacoes:[],cotAll:{},insc:[],itens:[],comp:null,dels:{},cfg:null,contas:[],reservas:[],forn:[],cham:[],prazos:[],chk:null,loaded:false,offline:false,readonly:false};
 let unComp=null,unCot=null, db=null, mes=todayISO.slice(0,7), sala=null, unChk=null;
 let me='',viewAs='',fbUser=null,myEmail='',isAdmin=false;try{viewAs=localStorage.getItem('nl-veras')||''}catch(e){}
 const linkedSocia=()=>socias().find(s=>(s.email||'').trim().toLowerCase()===myEmail);
@@ -214,7 +215,7 @@ function form(title,fields,vals,onSave,onDel){
 const optsSocias=(vazio)=>[...(vazio?[['',vazio]]:[]),...socias().map(s=>s.nome)];
 
 /* ---------- views ---------- */
-const views={minha:vMinha,inicio,mural:vMural,atividades,compras:vCompras,nel:vNel,financas,salas:vSalas,fornecedores,prazos:vPrazos,ajustes};
+const views={minha:vMinha,inicio,mural:vMural,insta:vInsta,atividades,compras:vCompras,nel:vNel,financas,salas:vSalas,fornecedores,prazos:vPrazos,ajustes};
 function pode(v){if(isAdmin)return true;if(v==='ajustes')return false;if(!me)return true;const k=qKey(parseD(mes+'-01'));const t=id=>respAt(id,k)===me;if(v==='ajustes')return false;if(v==='financas')return t('fin')||t('cot');if(v==='prazos')return t('doc');return true}
 function route(){const h=location.hash.slice(1);return views[h]&&pode(h)?h:(isAdmin?'inicio':'minha')}
 function render(){
@@ -259,6 +260,7 @@ function inicio(){
       <section class="card"><div class="row sp"><h3>Quem cuida de quê</h3><a class="soft" href="#atividades">ver</a></div><p class="soft" style="margin:-6px 0 8px">${qNome(qKey(parseD(mes+'-01')))}</p>
         ${(()=>{const k=qKey(parseD(mes+'-01'));const l=ativs().filter(a=>respAt(a.id,k));const mine=l.filter(a=>respAt(a.id,k)===me);return l.length?(mine.length?`<p style="margin:0 0 6px"><span class="pill p-terra">Suas: ${esc(mine.map(a=>a.nome).join(', '))}</span></p>`:'')+l.map((a,i)=>`<div class="row sp" style="padding:8px 0;border-top:${i?'1px solid var(--line)':'0'}"><b style="font-weight:500">${esc(a.nome)}</b><span class="row" style="gap:6px">${av(respAt(a.id,k))}${esc(respAt(a.id,k))}</span></div>`).join(''):`<p class="empty">${isAdmin?'Você ainda não distribuiu as atividades deste trimestre. <a href="#atividades">Distribuir</a>':'A administradora ainda não distribuiu as atividades deste trimestre.'}</p>`})()}
       </section>
+      ${(()=>{const sg=segDe(new Date()),fm=addDias(sg,6);const l=S.posts.filter(p=>p.data>=sg&&p.data<=fm).sort((a,b)=>(a.data+(a.hora||'')).localeCompare(b.data+(b.hora||'')));return l.length?`<section class="card"><div class="row sp"><h3>Posts desta semana</h3><a class="soft" href="#insta">ver</a></div><ul class="list">${l.map(p=>`<li><span class="grow">${esc(p.titulo||'')}<br><span class="soft">${esc(parseD(p.data).toLocaleDateString('pt-BR',{weekday:'short',day:'numeric'}))}${p.autora?' · '+esc(p.autora):''}</span></span>${stPill(p.status)}</li>`).join('')}</ul></section>`:''})()}
       ${recVis().length?`<section class="card"><div class="row sp"><h3>Mural</h3><a class="soft" href="#mural">ver</a></div><ul class="list">${recVis().slice().sort((a,b)=>(b.fixado?1:0)-(a.fixado?1:0)||(b.em||'').localeCompare(a.em||'')).slice(0,3).map(x=>`<li><span class="grow">${esc(x.texto.length>120?x.texto.slice(0,120)+'…':x.texto)}<br><span class="soft">${esc(x.por||'')}</span></span></li>`).join('')}</ul></section>`:''}
       <section class="card"><div class="row sp"><h3>Contas a pagar</h3><a class="soft" href="#financas">ver todas</a></div>
         ${abertas.length?`<ul class="list">${abertas.slice(0,6).map(x=>`<li><span class="grow">${esc(x.desc)}<br><span class="soft">${fmtD(x.venc)} · ${brl(x.valor)}</span></span>${statusConta(x)}</li>`).join('')}</ul>`:`<p class="empty">${cm.length?'Tudo pago neste mês.':'Nenhuma conta lançada neste mês.'}</p>`}
@@ -322,6 +324,7 @@ function av(nome,tam){tam=tam||22;const so=socias().find(x=>x.nome===nome);const
   if(f&&/^data:image\/(jpeg|png|webp);base64,/.test(f))return `<img src="${f}" alt="" style="width:${tam}px;height:${tam}px;border-radius:50%;object-fit:cover;flex:none;vertical-align:middle">`;
   const ini=(nome||'?').trim().split(/\s+/).map(p=>p[0]).slice(0,2).join('').toUpperCase();
   return tam>=30?`<span style="width:${tam}px;height:${tam}px;border-radius:50%;background:${corDe(nome)};color:#fff;display:inline-grid;place-items:center;font-weight:600;font-size:${Math.round(tam*.4)}px;flex:none">${esc(ini)}</span>`:`<span class="dot" style="background:${corDe(nome)};width:${Math.min(tam,14)}px;height:${Math.min(tam,14)}px"></span>`}
+function artePost(file){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const W=360,H=450,c=document.createElement('canvas');c.width=W;c.height=H;const sc=Math.max(W/im.width,H/im.height),w=im.width*sc,h=im.height*sc;c.getContext('2d').drawImage(im,(W-w)/2,(H-h)/2,w,h);ok(c.toDataURL('image/jpeg',.75))};im.onerror=no;im.src=r.result};r.onerror=no;r.readAsDataURL(file)})}
 function fotoArquivo(file){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=240;const m=Math.min(im.width,im.height);c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,240,240);ok(c.toDataURL('image/jpeg',.82))};im.onerror=no;im.src=r.result};r.onerror=no;r.readAsDataURL(file)})}
 const DOW=d=>{const w=parseD(d).getDay();return w===0?7:w};
 function baixar(nome,texto,tipo){try{const b=new Blob([texto],{type:tipo||'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nome;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}catch(e){toast('Não consegui gerar o arquivo.')}}
@@ -346,6 +349,35 @@ function caixaAno(ano){
 }
 const recVis=()=>S.recados.filter(x=>!x.para||x.para===meuId()||x.por===me);
 const nomeDe=id=>(socias().find(x=>x.id===id)||{}).nome||'';
+const TIPOS=['Texto da semana','Nós entre Linhas','Aviso','Bastidores','Outro'];
+const STATUS=[['ideia','Ideia','p-n'],['producao','Em produção','p-warn'],['pronto','Pronto','p-acc'],['postado','Postado','p-ok']];
+const stPill=k=>{const x=STATUS.find(s=>s[0]===k)||STATUS[0];return `<span class="pill ${x[2]}">${x[1]}</span>`};
+let semana=null;
+function sextaAntes(iso){const x=parseD(iso);x.setDate(x.getDate()-3);while(x.getDay()!==5)x.setDate(x.getDate()-1);return x}
+function segDe(d){const x=new Date(d);const w=(x.getDay()+6)%7;x.setDate(x.getDate()-w);return `${x.getFullYear()}-${pad(x.getMonth()+1)}-${pad(x.getDate())}`}
+function addDias(iso,n){const x=parseD(iso);x.setDate(x.getDate()+n);return `${x.getFullYear()}-${pad(x.getMonth()+1)}-${pad(x.getDate())}`}
+function postCard(p,compacto){return `<div class="card" style="padding:12px;margin-bottom:8px;box-shadow:none">${p.img&&/^data:image\/(jpeg|png|webp);base64,/.test(p.img)?`<img src="${p.img}" alt="" style="width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:10px;margin-bottom:8px">`:''}
+  <div class="row sp" style="gap:6px">${stPill(p.status)}<span class="soft" style="font-size:13px">${esc(p.hora||'')}</span></div>
+  <b style="display:block;margin:6px 0 2px">${esc(p.titulo||'Sem título')}</b><span class="soft" style="font-size:13px">${esc(p.tipo||'')}${p.autora?' · '+esc(p.autora):''}</span>
+  ${p.tipo==='Texto da semana'&&p.data&&p.status!=='postado'?`<br><span class="soft" style="font-size:13px">texto até ${esc(sextaAntes(p.data).toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'short'}))}</span>`:''}
+  ${!compacto&&p.tipo==='Texto da semana'&&!p.autora&&me?`<button class="pri" style="width:100%;margin-top:8px;min-height:38px" data-quero="${esc(p.id)}">Quero escrever</button>`:''}
+  ${compacto?'':`<div class="row" style="gap:2px;margin-top:6px"><button class="lnk" data-post="${esc(p.id)}">Abrir</button>${p.link&&/^https:\/\//.test(p.link)?`<a class="lnk" style="padding:6px 4px;font-weight:600;color:var(--acc)" href="${esc(p.link)}" target="_blank" rel="noopener">arte</a>`:''}<label class="lnk" style="padding:6px 4px;font-weight:600;color:var(--acc);cursor:pointer">imagem<input type="file" accept="image/*" hidden data-postimg="${esc(p.id)}"></label></div>`}</div>`}
+function vInsta(){
+  if(!semana)semana=segDe(new Date());
+  const dias=Array.from({length:7},(_,i)=>addDias(semana,i));
+  const fim=dias[6];const ps=S.posts.filter(p=>p.data>=semana&&p.data<=fim);
+  const resp=respAt('mkt',qKey(parseD(semana)));
+  const semData=S.posts.filter(p=>!p.data&&p.status!=='postado');
+  const fmt=d=>parseD(d).toLocaleDateString('pt-BR',{day:'numeric',month:'short'});
+  return `<div class="row sp" style="margin-bottom:6px"><h2>Instagram</h2><div class="mnav"><button data-sem="-7" aria-label="Semana anterior">‹</button><b>${fmt(semana)} a ${fmt(fim)}</b><button data-sem="7" aria-label="Próxima semana">›</button></div></div>
+  ${(()=>{const sug=Object.entries(S.encontros).filter(([k,e])=>e.data&&e.data>=todayISO).map(([k,e])=>({k,e,an:addDias(e.data,-14)})).filter(x=>!S.posts.some(p=>p.tipo==='Nós entre Linhas'&&p.encontro===x.k));return sug.map(x=>`<div class="banner" style="background:var(--terrabg);color:var(--terra)">Anúncio do Nós entre Linhas de ${esc(fmtD(x.e.data))}: o ideal é postar em ${esc(fmtD(x.an))}. <button class="lnk" data-anuncio="${esc(x.k)}">Colocar no calendário</button></div>`).join('')})()}
+  <p class="lead">Texto autoral toda quarta, enviado até a sexta anterior. ${resp?`Marketing com <b>${esc(resp)}</b> neste trimestre.`:''} ${ps.length} post${ps.length===1?'':'s'} nesta semana, ${ps.filter(p=>p.status==='postado').length} já publicado${ps.filter(p=>p.status==='postado').length===1?'':'s'}.</p>
+  <div class="row" style="margin-bottom:14px"><button class="pri" data-act="novo-post">Novo post</button><button data-act="gerar-quartas">Criar as quartas de ${MESES[parseD(addDias(semana,2)).getMonth()]}</button>${segDe(new Date())!==semana?'<button data-sem="0">Voltar para esta semana</button>':''}</div>
+  <div class="scroll"><div style="display:grid;grid-template-columns:repeat(7,minmax(150px,1fr));gap:10px;min-width:1080px">
+  ${dias.map((d,i)=>{const l=ps.filter(p=>p.data===d).sort((a,b)=>(a.hora||'').localeCompare(b.hora||''));return `<div style="background:${d===todayISO?'var(--hero)':'transparent'};border-radius:14px;padding:8px"><div class="row sp" style="margin-bottom:8px"><b>${['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'][i]} <span class="soft" style="font-weight:400">${parseD(d).getDate()}</span></b><button class="lnk" data-postdia="${d}" aria-label="Novo post neste dia">+</button></div>${l.map(p=>postCard(p)).join('')||'<p class="soft" style="font-size:13px;margin:0">—</p>'}</div>`}).join('')}
+  </div></div>
+  ${semData.length?`<section class="card" style="margin-top:18px"><h3>Reserva de textos e ideias (${semData.length})</h3><p class="soft" style="margin-top:-6px">Textos prontos sem data cobrem as quartas sem voluntária.</p><div style="display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">${semData.map(p=>postCard(p)).join('')}</div></section>`:''}`;
+}
 function vMural(){
   const rec=recVis().slice().sort((a,b)=>(b.fixado?1:0)-(a.fixado?1:0)||(b.em||'').localeCompare(a.em||''));
   const vot=S.votacoes.slice().sort((a,b)=>(b.em||'').localeCompare(a.em||''));const ab=vot.filter(v=>v.aberta!==false),fe=vot.filter(v=>v.aberta===false);
@@ -501,6 +533,7 @@ function vMinha(){
       ${ch.map(x=>`<li><span class="grow">${esc(x.titulo)}<br><span class="soft">pendência de manutenção</span></span><button class="lnk" style="color:var(--acc)" data-feito="${esc(x.id)}">Resolvido</button></li>`).join('')}</ul>`:'<p class="soft">Nenhuma tarefa com você neste mês.</p>'}
     </section>
     <div style="display:grid;gap:18px;align-content:start">
+      ${(()=>{const l=S.posts.filter(p=>p.autora===me&&p.status!=='postado'&&(!p.data||p.data>=todayISO)).sort((a,b)=>(a.data||'9').localeCompare(b.data||'9'));return l.length?`<section class="card"><div class="row sp"><h3>Seus posts</h3><a class="soft" href="#insta">instagram</a></div><ul class="list">${l.map(p=>`<li><span class="grow">${esc(p.titulo||'')}<br><span class="soft">${p.data?esc(fmtD(p.data)):'sem data'} · ${esc(p.tipo||'')}</span></span>${stPill(p.status)}</li>`).join('')}</ul></section>`:''})()}
       ${(()=>{const eu=meuId();const l=S.recados.filter(x=>x.para&&x.para===eu).sort((a,b)=>(b.em||'').localeCompare(a.em||'')).slice(0,5);return l.length?`<section class="card hero"><div class="row sp"><h3>Recados para você</h3><a href="#mural" style="color:var(--acc)">mural</a></div><ul class="list">${l.map(x=>`<li style="align-items:flex-start">${av(x.por,30)}<span class="grow"><span style="white-space:pre-wrap">${esc(x.texto)}</span><br><span class="soft">${esc(x.por||'')} · ${esc(fmtDH(x.em))}</span></span></li>`).join('')}</ul></section>`:''})()}
       ${(()=>{const eu=meuId();const pend=S.votacoes.filter(v=>v.aberta!==false&&!(v.votos||{})[eu]);return pend.length?`<section class="card hero"><div class="row sp"><h3>Votações para você</h3><a href="#mural" style="color:var(--acc)">votar</a></div><ul class="list">${pend.map(v=>`<li>${esc(v.titulo)}</li>`).join('')}</ul></section>`:''})()}
       ${(()=>{const av=S.avulsas.filter(a=>a.socia===me&&(a.data||'')>=todayISO).sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora));const sn=id=>((cfg().salas||[]).find(x=>x.id===id)||{}).nome||'';return av.length?`<section class="card"><div class="row sp"><h3>Suas reservas avulsas</h3><a class="soft" href="#salas">salas</a></div><ul class="list">${av.map(a=>`<li><span class="grow">${esc(fmtD(a.data))} · ${esc(a.hora)}h<br><span class="soft">${esc(sn(a.sala))}</span></span></li>`).join('')}</ul></section>`:''})()}
@@ -559,6 +592,7 @@ function editCfgList(key,idx,title,fields,blank){
 const F={
   conta:[{k:'desc',l:'Conta',req:1,ph:'Ex.: Energia elétrica'},{k:'valor',l:'Valor (R$)',t:'number'},{k:'venc',l:'Vencimento',t:'date',req:1},{k:'pago',l:'Já foi paga',t:'checkbox'},{k:'pagoPor',l:'Paga por',t:'select',get o(){return optsSocias('—')}},{k:'obs',l:'Observação',t:'textarea'}],
   itemc:[{k:'nome',l:'Item',req:1,ph:'Ex.: café'},{k:'qtd',l:'Quantidade (opcional)',ph:'Ex.: 2 pacotes de 500 g'}],
+  post:[{k:'data',l:'Data (deixe vazio se ainda for só ideia)',t:'date'},{k:'hora',l:'Horário',ph:'Ex.: 18h'},{k:'tipo',l:'Tipo',t:'select',o:TIPOS},{k:'titulo',l:'Tema ou título',req:1},{k:'autora',l:'Autora do texto',t:'select',get o(){return optsSocias('—')}},{k:'status',l:'Situação',t:'select',o:STATUS.map(x=>[x[0],x[1]])},{k:'legenda',l:'Legenda',t:'textarea'},{k:'link',l:'Link da arte (Canva, Drive…)',ph:'https://'}],
   encontro:[{k:'data',l:'Data',t:'date'},{k:'hora',l:'Horário',ph:'Ex.: 19h30'},{k:'tema',l:'Tema'},{k:'vagas',l:'Número de vagas (0 = sem limite)',t:'number'},{k:'local',l:'Local',ph:'Ex.: sala de grupo'},{k:'obs',l:'Observações',t:'textarea'}],
   ata:[{k:'data',l:'Data da reunião',t:'date',req:1},{k:'titulo',l:'Título (opcional)',ph:'Ex.: reunião mensal'},{k:'presentes',l:'Presentes'},{k:'pauta',l:'Pauta',t:'textarea'},{k:'decisoes',l:'Decisões',t:'textarea'}],
   avulsa:[{k:'sala',l:'Sala',t:'select',get o(){return (cfg().salas||[]).map(x=>[x.id,x.nome])}},{k:'data',l:'Data',t:'date',req:1},{k:'hora',l:'Começa às',t:'select',o:HORAS.map(h=>[h,h+'h'])},{k:'dur',l:'Quantas horas',t:'select',o:[['1','1 hora'],['2','2 horas'],['3','3 horas'],['4','4 horas']]},{k:'obs',l:'Observação (sem dados de paciente)'}],
@@ -585,6 +619,11 @@ document.addEventListener('click',async e=>{
   if(d.itemC){const c=S.itens.find(x=>x.id===d.itemC);form('Editar item da lista fixa',F.itemc,c,o=>put('itensCompra',c.id,o),()=>del('itensCompra',c.id));return}
   if(d.nel){const c=S.insc.find(x=>x.id===d.nel);form('Editar inscrição',F.nel,c,o=>put('inscricoes',c.id,Object.assign({},stripId(c),o)),()=>del('inscricoes',c.id));return}
   if(d.nelpg){const c=S.insc.find(x=>x.id===d.nelpg);await put('inscricoes',c.id,Object.assign({},stripId(c),{pago:true,recebidoPor:me||'',recebidoEm:todayISO}));return}
+  if(d.sem!==undefined){semana=d.sem==='0'?segDe(new Date()):addDias(semana||segDe(new Date()),Number(d.sem));render();return}
+  if(d.quero){const c=S.posts.find(x=>x.id===d.quero);if(c&&!c.autora){await put('posts',c.id,Object.assign({},stripId(c),{autora:me,status:'producao'}));toast('Anotado! Mande o texto até a sexta anterior.')}return}
+  if(d.anuncio){const e=S.encontros[d.anuncio]||{};await put('posts',uid(),{data:addDias(e.data,-14),tipo:'Nós entre Linhas',titulo:'Anúncio: '+(e.tema||'Nós entre Linhas'),encontro:d.anuncio,status:'ideia',autora:'',por:me||''});toast('Anúncio colocado no calendário.');return}
+  if(d.postdia){return form('Novo post',F.post,{data:d.postdia,status:'ideia',tipo:TIPOS[0]},o=>put('posts',uid(),Object.assign({por:me||''},o)))}
+  if(d.post){const c=S.posts.find(x=>x.id===d.post);form('Post',F.post,c,o=>put('posts',c.id,Object.assign({},stripId(c),o)),()=>del('posts',c.id));return}
   if(d.voto){const [vid,k]=d.voto.split('|');const eu=meuId();if(!eu){toast('Não sei quem você é ainda.');return}await write(()=>db.collection('votacoes').doc(vid).update({['votos.'+eu]:k}));return}
   if(d.votfim){await write(()=>db.collection('votacoes').doc(d.votfim).update({aberta:false,encerradaEm:todayISO}));return}
   if(d.votdel){if(b.dataset.c){await del('votacoes',d.votdel)}else{b.dataset.c=1;b.textContent='Toque de novo para apagar'}return}
@@ -618,6 +657,11 @@ document.addEventListener('click',async e=>{
     case 'nel-novo':{const vg=Number((S.encontros[mes]||{}).vagas)||0,ocup=S.insc.filter(x=>x.mes===mes&&!x.espera).length,cheio=vg&&ocup>=vg;
       return form('Nova inscrição em '+mesNome(mes)+(cheio?' (lista de espera)':''),F.nel,{valor:50},async o=>{const ok=await put('inscricoes',uid(),Object.assign({mes,espera:!!cheio},o,o.pago&&!cheio?{recebidoPor:me||'',recebidoEm:todayISO}:{}));if(ok&&cheio)toast('As vagas estão cheias: a inscrição entrou na lista de espera.');return ok})}
     case 'encontro':return form('Encontro de '+mesNome(mes),F.encontro,S.encontros[mes]||{vagas:0},o=>put('encontros',mes,o));
+    case 'gerar-quartas':{const ref=parseD(addDias(semana||segDe(new Date()),2));const y=ref.getFullYear(),m=ref.getMonth();let n=0;
+      for(let dd=1;dd<=31;dd++){const x=new Date(y,m,dd);if(x.getMonth()!==m)break;if(x.getDay()!==3)continue;const iso=`${y}-${pad(m+1)}-${pad(dd)}`;if(iso<todayISO)continue;
+        if(S.posts.some(p=>p.data===iso&&p.tipo==='Texto da semana'))continue;if(await put('posts','qua-'+iso,{data:iso,hora:'',tipo:'Texto da semana',titulo:'Texto da semana',autora:'',status:'ideia',por:me||''}))n++}
+      toast(n?`${n} quarta${n>1?'s':''} criada${n>1?'s':''}. Agora cada sócia pode tocar em "Quero escrever".`:'As quartas deste mês já estão no calendário.');return}
+    case 'novo-post':return form('Novo post',F.post,{data:todayISO,status:'ideia',tipo:TIPOS[0]},o=>put('posts',uid(),Object.assign({por:me||''},o)));
     case 'novo-recado':return form('Novo recado',[{k:'para',l:'Para',t:'select',o:[['','Todas as sócias'],...socias().filter(x=>x.nome!==me).map(x=>[x.id,x.nome])]},{k:'texto',l:'Recado',t:'textarea',req:1}],{},o=>o.texto?put('recados',uid(),{texto:o.texto,para:o.para||'',por:me||'',em:new Date().toISOString(),fixado:false}):false);
     case 'nova-votacao':return form('Propor votação',[{k:'titulo',l:'O que vamos decidir?',req:1,ph:'Ex.: trocar a empresa de limpeza'},{k:'desc',l:'Detalhes (opcional)',t:'textarea'}],{},o=>put('votacoes',uid(),{titulo:o.titulo,desc:o.desc,por:me||'',data:todayISO,em:new Date().toISOString(),aberta:true,votos:{}}));
     case 'nova-ata':return form('Nova ata de reunião',F.ata,{data:todayISO},o=>put('atas',uid(),Object.assign({por:me||''},o)));
@@ -681,7 +725,7 @@ function startData(){
   dataUnsubs.forEach(u=>u());dataUnsubs=[];const unsubs=dataUnsubs;
   const sub=(col,key)=>unsubs.push(db.collection(col).onSnapshot(s=>{S[key]=toArr(s);render()},()=>{}));
   unsubs.push(db.collection('fotos').onSnapshot(s=>{const o={};s.docs.forEach(d=>{const v=d.data();if(v&&v.img)o[d.id]=v.img});S.fotos=o;render()},()=>{}));
-  sub('recados','recados');sub('atas','atas');sub('avulsas','avulsas');sub('votacoes','votacoes');
+  sub('posts','posts');sub('recados','recados');sub('atas','atas');sub('avulsas','avulsas');sub('votacoes','votacoes');
   unsubs.push(db.collection('encontros').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.encontros=o;render()},()=>{}));
   unsubs.push(db.collection('cotas').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.cotAll=o;render()},()=>{}));
   sub('contas','contas');sub('reservas','reservas');sub('fornecedores','forn');sub('chamados','cham');sub('prazos','prazos');sub('inscricoes','insc');sub('itensCompra','itens');
@@ -689,6 +733,7 @@ function startData(){
   subChk();
 }
 document.addEventListener('change',async e=>{
+  if(e.target.dataset&&e.target.dataset.postimg){const f=e.target.files[0];if(!f)return;const c=S.posts.find(x=>x.id===e.target.dataset.postimg);if(!c)return;try{const url=await artePost(f);toast('Salvando a imagem…');if(await put('posts',c.id,Object.assign({},stripId(c),{img:url})))toast('Imagem adicionada.')}catch(err){toast('Não consegui usar essa imagem.')}return}
   if(e.target.id==='fotoin'){const f=e.target.files[0];if(!f)return;const id=meuId();if(!id)return;try{const url=await fotoArquivo(f);toast('Salvando a foto…');if(await put('fotos',id,{img:url,em:new Date().toISOString()}))toast('Foto atualizada.')}catch(err){toast('Não consegui usar essa imagem. Tente uma foto JPG ou PNG.')}return}
   if(e.target.id!=='impfile')return;const f=e.target.files[0];if(!f)return;const msg=$('#impmsg');
   try{
