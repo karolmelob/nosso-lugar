@@ -32,7 +32,7 @@ header{background:var(--card);color:var(--ink);border-bottom:1px solid var(--lin
 .top small{display:block;font-size:14px;color:var(--soft);margin-top:4px}
 .me{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;color:var(--soft)}
 
-nav{display:flex;gap:4px;overflow-x:auto;padding-bottom:0}
+nav{display:flex;flex-wrap:wrap;gap:0 4px;padding-bottom:0}
 nav a{flex:none;color:var(--soft);text-decoration:none;padding:12px 14px;font-size:15px;font-weight:500;border-bottom:3px solid transparent}
 nav a:hover{color:var(--ink)}nav a.on{color:var(--ink);border-color:var(--brand)}
 main{padding:28px 0 60px}
@@ -559,9 +559,13 @@ function loginView(msg){
   $('#lforgot').onclick=async()=>{const em=$('#lem').value.trim();if(!em){$('#lmsg').textContent='Digite seu e-mail acima e toque de novo.';return}try{await auth.sendPasswordResetEmail(em);$('#lmsg').textContent='Se o e-mail estiver cadastrado, você vai receber um link para criar uma nova senha.'}catch(err){$('#lmsg').textContent='Se o e-mail estiver cadastrado, você vai receber um link para criar uma nova senha.'}};
 }
 function start(){
-  unsubs.forEach(u=>u());unsubs=[];S.loaded=false;S.offline=false;
+  unsubs.forEach(u=>u());unsubs=[];dataUnsubs.forEach(u=>u());dataUnsubs=[];S.cfg=null;S.loaded=false;S.offline=false;
   loadTimer=setTimeout(()=>{if(!S.loaded){S.offline=true;render()}},10000);
-  unsubs.push(db.doc('config/geral').onSnapshot(s=>{S.cfg=s.exists?s.data():null;if(!s.metadata.fromCache){S.loaded=true;S.offline=false;clearTimeout(loadTimer)}render()},err=>{clearTimeout(loadTimer);S.loaded=false;if(err&&err.code==='permission-denied'){$('#view').innerHTML='<div class="card" style="max-width:640px"><h2>Sem acesso</h2><p class="lead">Seu e-mail ainda não está cadastrado no sistema. Peça à administradora para colocar o seu e-mail no seu cadastro, em Ajustes.</p><button data-act="sair">Sair</button></div>'}else{S.offline=true;render()}}));
+  unsubs.push(db.doc('config/geral').onSnapshot(s=>{const had=!!S.cfg;S.cfg=s.exists?s.data():null;if(S.cfg&&!had)startData();if(!s.metadata.fromCache){S.loaded=true;S.offline=false;clearTimeout(loadTimer)}render()},err=>{clearTimeout(loadTimer);S.loaded=false;if(err&&err.code==='permission-denied'){$('#view').innerHTML='<div class="card" style="max-width:640px"><h2>Sem acesso</h2><p class="lead">Seu e-mail ainda não está cadastrado no sistema. Peça à administradora para colocar o seu e-mail no seu cadastro, em Ajustes.</p><button data-act="sair">Sair</button></div>'}else{S.offline=true;render()}}));
+}
+let dataUnsubs=[];
+function startData(){
+  dataUnsubs.forEach(u=>u());dataUnsubs=[];const unsubs=dataUnsubs;
   const sub=(col,key)=>unsubs.push(db.collection(col).onSnapshot(s=>{S[key]=toArr(s);render()},()=>{}));
   sub('contas','contas');sub('reservas','reservas');sub('fornecedores','forn');sub('chamados','cham');sub('prazos','prazos');sub('inscricoes','insc');sub('itensCompra','itens');
   unsubs.push(db.collection('delegacoes').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.dels=o;render()},()=>{}));
@@ -582,7 +586,7 @@ document.addEventListener('change',async e=>{
 });
 try{
   firebase.initializeApp(FB);auth=firebase.auth();db=firebase.firestore();
-  auth.onAuthStateChanged(u=>{fbUser=u;myEmail=u&&u.email?u.email.toLowerCase():'';if(!u){unsubs.forEach(x=>x());unsubs=[];S.cfg=null;S.loaded=false;loginView();return}start();render()});
+  auth.onAuthStateChanged(u=>{fbUser=u;myEmail=u&&u.email?u.email.toLowerCase():'';if(!u){unsubs.forEach(x=>x());unsubs=[];dataUnsubs.forEach(x=>x());dataUnsubs=[];S.cfg=null;S.loaded=false;loginView();return}start();render()});
 }catch(e){$('#view').innerHTML='<p class="lead">Não consegui carregar o sistema. Confira a internet e recarregue a página.</p>'}
 }
 </script>
