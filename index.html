@@ -969,7 +969,7 @@ document.addEventListener('change',async e=>{
 try{
   firebase.initializeApp(FB);auth=firebase.auth();db=firebase.firestore();
   document.addEventListener('click',e=>{if(e.target.closest('#maisbtn')){const o=document.body.classList.toggle('mais');$('#maisbtn').setAttribute('aria-expanded',o)}else if(e.target.closest('#veil')||e.target.closest('#side a')){document.body.classList.remove('mais');const b=$('#maisbtn');if(b)b.setAttribute('aria-expanded','false')}});
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
   let instEv=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;const b=$('#instalar');if(b)b.hidden=false});
   document.addEventListener('click',async e=>{if(e.target.closest('#instalar')&&instEv){instEv.prompt();await instEv.userChoice;instEv=null;$('#instalar').hidden=true}});
   auth.onAuthStateChanged(u=>{fbUser=u;myEmail=u&&u.email?u.email.toLowerCase():'';if(!u){subMode=false;unsubs.forEach(x=>x());unsubs=[];dataUnsubs.forEach(x=>x());dataUnsubs=[];S.cfg=null;S.loaded=false;loginView();return}checkSub().then(ok=>{if(!ok){start();render()}})});
