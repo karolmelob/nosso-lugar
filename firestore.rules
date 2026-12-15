@@ -37,7 +37,11 @@ service cloud.firestore {
       allow write: if canUse();
     }
     match /sublocs/{id} { allow get: if isSub() && mySub() == id; }
-    match /reservas/{id} { allow read: if isSub() && resource.data.sub == mySub(); }
+    match /reservas/{id} { allow read: if isSub(); }
+    match /pedidosSub/{id} {
+      allow read, delete: if isSub() && resource.data.sub == mySub();
+      allow create: if isSub() && request.resource.data.sub == mySub();
+    }
     match /manual/{id} { allow read: if isSub(); }
     match /fechamentos/{id} { allow read: if isSub(); }
     match /subPag/{id} { allow get: if isSub() && id.matches('^[0-9]{4}-[0-9]{2}_' + mySub() + '$'); }
