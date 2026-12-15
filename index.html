@@ -243,6 +243,9 @@ const optsSocias=(vazio)=>[...(vazio?[['',vazio]]:[]),...socias().map(s=>s.nome)
 
 /* ---------- views ---------- */
 let modoSub='';
+async function syncSubAcesso(id,o,antes){const novo=(o&&!o.encerrada&&(o.email||'').trim().toLowerCase())||'';const velho=((antes&&antes.email)||'').trim().toLowerCase();
+  if(velho&&velho!==novo)await del('subAcesso',velho);
+  if(novo){const sn=(((cfg().salas||[]).find(x=>x.id===o.sala)||{}).nome)||'';await put('subAcesso',novo,{subId:id,socia:o.socia||'',nome:o.nome||'',salaNome:sn,inicio:cfg().inicio||''})}}
 function subVis(){return S.sublocs.filter(x=>isAdmin||x.socia===me)}
 function subHoras(id){return S.reservas.filter(r=>r.sub===id)}
 function ocorr(m,dow){const y=+m.slice(0,4),mm=+m.slice(5),n=new Date(y,mm,0).getDate();let c=0;for(let d=1;d<=n;d++){const w=new Date(y,mm-1,d).getDay();if(w===dow)c++}return c}
@@ -304,6 +307,7 @@ function enfeitar(){
 }
 function render(){
   if(!fbUser)return;
+  if(subMode){renderSub();return}
 
   isAdmin=!!(fbUser&&S.cfg&&S.cfg.adminUid===fbUser.uid);
   if(isAdmin){const ad=socias().find(s=>s.id===cfg().admin);if(!socias().some(s=>s.nome===viewAs))viewAs='';me=viewAs||(ad?ad.nome:((socias()[0]||{}).nome||''));
@@ -689,7 +693,7 @@ function editCfgList(key,idx,title,fields,blank){
   form(title,fields,cur||blank||{},async o=>{if(cur)list[idx]=Object.assign({},cur,o);else list.push(Object.assign({id:uid()},o));return saveCfg(c)},cur?async()=>{list.splice(idx,1);await saveCfg(c)}:null);
 }
 const F={
-  sub:[{k:'nome',l:'Nome da psicóloga',req:1},{k:'contato',l:'Telefone ou e-mail'},{k:'socia',l:'Sublocou a sala de',t:'select',get o(){return isAdmin?optsSocias():[me]}},{k:'sala',l:'Sala',t:'select',get o(){return (cfg().salas||[]).map(x=>[x.id,x.nome])}},{k:'cobranca',l:'Como cobra',t:'select',o:[['hora','Por hora (horários fixos da agenda)'],['mes','Valor fixo por mês']]},{k:'valor',l:'Valor (R$ por hora ou por mês)',t:'number'},{k:'inicio',l:'Começou em',t:'date'},{k:'obs',l:'Observação',t:'textarea'},{k:'encerrada',l:'Sublocação encerrada (libera os horários dela)',t:'checkbox'}],
+  sub:[{k:'nome',l:'Nome da psicóloga',req:1},{k:'contato',l:'Telefone ou e-mail'},{k:'socia',l:'Sublocou a sala de',t:'select',get o(){return isAdmin?optsSocias():[me]}},{k:'sala',l:'Sala',t:'select',get o(){return (cfg().salas||[]).map(x=>[x.id,x.nome])}},{k:'cobranca',l:'Como cobra',t:'select',o:[['hora','Por hora (horários fixos da agenda)'],['mes','Valor fixo por mês']]},{k:'valor',l:'Valor (R$ por hora ou por mês)',t:'number'},{k:'inicio',l:'Começou em',t:'date'},{k:'email',l:'E-mail de acesso ao sistema (opcional)',ph:'Deixe vazio se ela não for entrar'},{k:'obs',l:'Observação',t:'textarea'},{k:'encerrada',l:'Sublocação encerrada (libera os horários dela e tira o acesso)',t:'checkbox'}],
   manual:[{k:'titulo',l:'Assunto',req:1,ph:'Ex.: Senha do wi-fi'},{k:'cat',l:'Grupo',t:'select',o:MAN_CATS},{k:'texto',l:'Informação',t:'textarea'}],
   fechamento:[{k:'inicio',l:'Fecha em',t:'date',req:1},{k:'fim',l:'Até (deixe vazio se for um dia só)',t:'date'},{k:'motivo',l:'Motivo',req:1,ph:'Ex.: Recesso de fim de ano'}],
   inv:[{k:'item',l:'Item',req:1,ph:'Ex.: Divã da sala 2'},{k:'onde',l:'Onde fica',t:'select',get o(){return [['','Áreas comuns'],...(cfg().salas||[]).map(x=>[x.id,x.nome])]}},{k:'pagoPor',l:'Quem pagou',t:'select',get o(){return [['caixa','Caixa da clínica'],...socias().map(x=>[x.nome,x.nome])]}},{k:'valor',l:'Valor (R$)',t:'number'},{k:'data',l:'Data da compra',t:'date'},{k:'garantia',l:'Garantia até',t:'date'},{k:'obs',l:'Observação',t:'textarea'}],
@@ -707,7 +711,7 @@ const F={
 };
 document.addEventListener('click',async e=>{
   const cv=e.target.closest&&e.target.closest('[data-compver]');if(cv){const k=cv.dataset.compver;const w=window.open('','_blank');try{const d=await db.collection('comprovantes').doc(k).get();const v=d.exists&&d.data();if(!v||!v.arq)throw 0;const b=await (await fetch(v.arq)).blob();const u=URL.createObjectURL(b);if(w)w.location.href=u;else location.href=u}catch(er){if(w)w.close();toast('Não consegui abrir o comprovante.')}return}
-  const cd=e.target.closest&&e.target.closest('[data-compdel]');if(cd){const k=cd.dataset.compdel;if(await del('comprovantes',k)&&await del('compIdx',k))toast('Comprovante removido. Você pode anexar outro.');return}
+  const cd=e.target.closest&&e.target.closest('[data-compdel]');if(cd){const k=cd.dataset.compdel;if(await del('comprovantes',k)&&await del('compIdx',k)){toast('Comprovante removido. Você pode anexar outro.');if(subMode)subPagLoad(k.split('_')[1])}return}
 
   const b=e.target.closest('button,input[type=checkbox]');if(!b||b.closest('dialog'))return;
   const d=b.dataset;
@@ -746,7 +750,7 @@ document.addEventListener('click',async e=>{
     if(r){if(r.socia===me)await del('reservas',id);else if(!isAdmin)toast(`Horário reservado por ${r.socia}.`);else form(`${DIAS[dia-1]} às ${hora}h`,[{k:'socia',l:'Reservado para',t:'select',o:optsSocias('liberar horário')}],r,async o=>o.socia?put('reservas',id,Object.assign({sala,dia:Number(dia),hora,socia:o.socia},o.socia===r.socia&&r.sub?{sub:r.sub}:{})):del('reservas',id))}
     else await put('reservas',id,{sala,dia:Number(dia),hora,socia:me});return}
   if(d.subpg){const k=mes+'_'+d.subpg;if(S.subPag[k]){await del('subPag',k);return}const x=S.sublocs.find(y=>y.id===d.subpg);form('Recebi de '+(x?x.nome:''),[{k:'valor',l:'Valor recebido (R$)',t:'number'},{k:'em',l:'Data',t:'date'}],{valor:x?subEsperado(x,mes):0,em:todayISO},o=>put('subPag',k,{valor:o.valor,em:o.em||todayISO,por:me||''}));return}
-  if(d.sub){const c=S.sublocs.find(x=>x.id===d.sub);if(c)form('Editar sublocatária',F.sub,c,async o=>{if(!isAdmin)o.socia=me;const ok=await put('sublocs',c.id,o);if(ok&&o.encerrada)for(const r of subHoras(c.id))await del('reservas',r.id);return ok},async()=>{for(const r of subHoras(c.id))await del('reservas',r.id);return del('sublocs',c.id)});return}
+  if(d.sub){const c=S.sublocs.find(x=>x.id===d.sub);if(c)form('Editar sublocatária',F.sub,c,async o=>{if(!isAdmin)o.socia=me;if(o.email)o.email=o.email.trim().toLowerCase();const ok=await put('sublocs',c.id,o);if(ok)await syncSubAcesso(c.id,o,c);if(ok&&o.encerrada)for(const r of subHoras(c.id))await del('reservas',r.id);return ok},async()=>{for(const r of subHoras(c.id))await del('reservas',r.id);await syncSubAcesso(c.id,null,c);return del('sublocs',c.id)});return}
   if(d.manual){const c=S.manual.find(x=>x.id===d.manual);if(c)form('Editar informação',F.manual,c,o=>put('manual',c.id,o),()=>del('manual',c.id));return}
   if(d.fech){const c=S.fechamentos.find(x=>x.id===d.fech);if(c)form('Editar fechamento',F.fechamento,c,o=>{if(o.fim&&o.fim<o.inicio){toast('A data final vem antes da inicial.');return false}return put('fechamentos',c.id,o)},()=>del('fechamentos',c.id));return}
   if(d.inv){const c=S.inventario.find(x=>x.id===d.inv);if(c)form('Editar item',F.inv,c,o=>put('inventario',c.id,o),()=>del('inventario',c.id));return}
@@ -766,7 +770,7 @@ document.addEventListener('click',async e=>{
   if(d.tri){tri=qAdd(tri,Number(d.tri));render();return}
   if(d.item!==undefined)return editCfgList('checklist',Number(d.item),'Editar item do checklist',[{k:'texto',l:'Tarefa',req:1},{k:'area',l:'Atividade',t:'select',get o(){return [['','geral'],...ativs().map(a=>[a.id,a.nome])]}}]);
   switch(d.act){
-    case 'nova-sub':{if(!me&&!isAdmin){toast('Não sei quem você é ainda.');return}const sl=(cfg().salas||[]).find(x=>x.resp===me)||(cfg().salas||[])[0]||{};return form('Nova sublocatária',F.sub,{socia:me,sala:sl.id||'',cobranca:'hora',inicio:todayISO},o=>{if(!isAdmin)o.socia=me;return put('sublocs',uid(),o)})}
+    case 'nova-sub':{if(!me&&!isAdmin){toast('Não sei quem você é ainda.');return}const sl=(cfg().salas||[]).find(x=>x.resp===me)||(cfg().salas||[])[0]||{};return form('Nova sublocatária',F.sub,{socia:me,sala:sl.id||'',cobranca:'hora',inicio:todayISO},async o=>{if(!isAdmin)o.socia=me;if(o.email)o.email=o.email.trim().toLowerCase();const id=uid();const ok=await put('sublocs',id,o);if(ok)await syncSubAcesso(id,o,null);return ok})}
     case 'novo-manual':return form('Nova informação',F.manual,{cat:MAN_CATS[0]},o=>put('manual',uid(),o));
     case 'novo-fech':return form('Novo fechamento',F.fechamento,{inicio:todayISO},o=>{if(o.fim&&o.fim<o.inicio){toast('A data final vem antes da inicial.');return false}return put('fechamentos',uid(),o)});
     case 'novo-inv':return form('Novo item',F.inv,{pagoPor:'caixa'},o=>put('inventario',uid(),o));
@@ -828,6 +832,30 @@ let loadTimer;
 function subChk(){if(!db)return;if(unComp)unComp();S.comp=null;unComp=db.doc('compras/'+mes).onSnapshot(s=>{S.comp=s.exists?s.data():null;render()},()=>{});if(unChk)unChk();S.chk=null;unChk=db.doc('checklist/'+mes).onSnapshot(s=>{S.chk=s.exists?s.data():null;render()},()=>{});if(unCot)unCot();S.cot=null;unCot=db.doc('cotas/'+mes).onSnapshot(s=>{S.cot=s.exists?s.data():null;render()},()=>{})}
 const FB={apiKey:"AIzaSyC5o5-58_O4_zuLoNgePqxarnuMrps0pww",authDomain:"nosso-lugar-admin.firebaseapp.com",projectId:"nosso-lugar-admin",storageBucket:"nosso-lugar-admin.firebasestorage.app",messagingSenderId:"665610090279",appId:"1:665610090279:web:1bdfd34dc41f1ef81cdb02"};
 let auth=null,unsubs=[];
+let subMode=false;
+async function checkSub(){try{const d=await db.doc('subAcesso/'+myEmail).get();if(!d.exists)return false;subMode=true;S.subA=d.data();subStart();return true}catch(e){return false}}
+function subStart(){const a=S.subA;S.sublocs=[];S.reservas=[];S.subPag={};S.compIdx={};S.manual=[];S.fechamentos=[];
+  db.doc('sublocs/'+a.subId).get().then(d=>{S.sublocs=d.exists?[Object.assign({id:d.id},d.data())]:[];render()}).catch(()=>{});
+  unsubs.push(db.collection('reservas').where('sub','==',a.subId).onSnapshot(q=>{S.reservas=q.docs.map(d=>Object.assign({id:d.id},d.data()));render()},()=>{}));
+  for(const c of ['manual','fechamentos'])unsubs.push(db.collection(c).onSnapshot(q=>{S[c]=q.docs.map(d=>Object.assign({id:d.id},d.data()));render()},()=>{}));
+  subMeses().forEach(m=>subPagLoad(m));render()}
+function subMeses(){const a=S.subA||{},ini=a.inicio||'';let cur=todayISO.slice(0,7);if(ini&&cur<ini)cur=ini;const l=[];let [y,m]=cur.split('-').map(Number);for(let i=0;i<6;i++){const k=y+'-'+String(m).padStart(2,'0');if(ini&&k<ini)break;l.push(k);m--;if(!m){m=12;y--}}return l}
+async function subPagLoad(m){const id=S.subA.subId;try{const p=await db.doc('subPag/'+m+'_'+id).get();if(p.exists)S.subPag[m+'_'+id]=p.data();else delete S.subPag[m+'_'+id]}catch(e){}try{const c=await db.doc('compIdx/sub_'+m+'_'+id).get();if(c.exists)S.compIdx['sub_'+m+'_'+id]=c.data();else delete S.compIdx['sub_'+m+'_'+id]}catch(e){}render()}
+function renderSub(){const a=S.subA,x=S.sublocs[0];me=a.nome||'';isAdmin=false;
+  document.querySelectorAll('.nl,.grpw').forEach(e=>e.hidden=true);document.body.classList.add('semmais');
+  $('#mebox').innerHTML=`<b style="color:var(--ink)">${esc(me)}</b><button class="lnk" data-act="sair">Sair</button>`;
+  if(!x){$('#view').innerHTML='<p class="soft">Carregando…</p>';return}
+  const por={};S.reservas.forEach(r=>(por[r.dia]=por[r.dia]||[]).push(Number(r.hora)));
+  const faixas=hs=>{hs.sort((p,q)=>p-q);const o=[];hs.forEach(h=>{const l=o[o.length-1];if(l&&l[1]===h)l[1]=h+1;else o.push([h,h+1])});return o.map(([i,f])=>`${i}h às ${f}h`).join(', ')};
+  const fe=S.fechamentos.filter(f=>(f.fim||f.inicio)>=todayISO).sort((p,q)=>p.inicio.localeCompare(q.inicio));
+  const g={};S.manual.forEach(m=>{(g[m.cat||MAN_CATS[4]]=g[m.cat||MAN_CATS[4]]||[]).push(m)});
+  $('#view').innerHTML=`<div class="hello"><div class="grow"><div class="dt">${new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}</div><h2>Olá, ${esc(me.split(' ')[0])}</h2><p class="soft" style="margin:4px 0 0;font-size:15px">Você subloca a <b>${esc(a.salaNome||'sala')}</b> com <b>${esc(a.socia)}</b>.</p></div></div>
+  <div class="col1">
+  <section class="card hero"><h3>Seus horários</h3>${x.cobranca==='mes'?'<p class="soft" style="margin:0 0 6px">Combinados com a sócia, por mês.</p>':''}${Object.keys(por).length?`<ul class="list">${Object.keys(por).sort().map(d=>`<li><span class="grow"><b>${['','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][d]}</b></span><span>${faixas(por[d])}</span></li>`).join('')}</ul>`:'<p class="vazio">Nenhum horário fixo marcado na agenda.</p>'}</section>
+  ${fe.length?`<section class="card"><h3>Dias em que a casa fecha</h3><ul class="list">${fe.map(f=>`<li><span class="grow"><b>${esc(f.motivo||'Fechado')}</b></span><span class="soft">${fechTxt(f)}</span></li>`).join('')}</ul></section>`:''}
+  <section class="card"><h3>Pagamentos</h3><p class="soft" style="margin-top:0">Pague direto para ${esc(a.socia)} e anexe aqui o comprovante.</p><ul class="list">${subMeses().map(m=>{const pg=S.subPag[m+'_'+x.id],esp=subEsperado(x,m);return `<li><span class="grow"><b>${mesNome(m)}</b><br><span class="soft">${pg?`recebido ${brl(pg.valor)} em ${esc(fmtD(pg.em))}`:`valor previsto ${brl(esp)}`}</span></span>${pg?'<span class="pill p-ok">Recebido</span>':''}${compBtn('sub_'+m+'_'+x.id,'Enviar comprovante')}</li>`}).join('')}</ul></section>
+  ${S.manual.length?`<section class="card"><h3>Manual da casa</h3>${MAN_CATS.filter(c=>g[c]).map(c=>`<p class="grp" style="padding:10px 0 2px">${esc(c)}</p><ul class="list">${g[c].map(m=>`<li style="align-items:flex-start"><span class="grow"><b>${esc(m.titulo)}</b><br><span style="font-size:15px">${txtBr(m.texto)}</span></span></li>`).join('')}</ul>`).join('')}</section>`:''}
+  </div>`;enfeitar()}
 function loginView(msg){
   document.querySelectorAll('.nl,.grpw').forEach(a=>a.hidden=true);document.body.classList.add('semmais');document.body.classList.remove('mais');$('#mebox').innerHTML='';
   $('#view').innerHTML=`<div class="card" style="max-width:440px;margin:20px auto"><h2>Entrar</h2><p class="soft" style="margin-top:0">Use o e-mail e a senha que a administradora criou para você.</p>
@@ -861,7 +889,7 @@ function startData(){
 }
 document.addEventListener('change',async e=>{
   if(e.target.dataset&&e.target.dataset.postimg){const f=e.target.files[0];if(!f)return;const c=S.posts.find(x=>x.id===e.target.dataset.postimg);if(!c)return;try{const url=await artePost(f);toast('Salvando a imagem…');if(await put('posts',c.id,Object.assign({},stripId(c),{img:url})))toast('Imagem adicionada.')}catch(err){toast('Não consegui usar essa imagem.')}return}
-  const cu=e.target.dataset&&e.target.dataset.compup;if(cu){const f=e.target.files[0];if(!f)return;let url;try{url=await compArquivo(f)}catch(er){toast(er&&er.message==='grande'?'Esse PDF é grande demais. Mande uma foto ou um print do comprovante.':'Não consegui ler esse arquivo.');return}toast('Enviando o comprovante…');const info={nome:f.name||'',tipo:url.slice(5,url.indexOf(';')),por:me||'',em:new Date().toISOString()};if(await put('comprovantes',cu,Object.assign({arq:url},info))&&await put('compIdx',cu,info))toast('Comprovante anexado.');return}
+  const cu=e.target.dataset&&e.target.dataset.compup;if(cu){const f=e.target.files[0];if(!f)return;let url;try{url=await compArquivo(f)}catch(er){toast(er&&er.message==='grande'?'Esse PDF é grande demais. Mande uma foto ou um print do comprovante.':'Não consegui ler esse arquivo.');return}toast('Enviando o comprovante…');const info={nome:f.name||'',tipo:url.slice(5,url.indexOf(';')),por:me||'',em:new Date().toISOString()};if(await put('comprovantes',cu,Object.assign({arq:url},info))&&await put('compIdx',cu,info)){toast('Comprovante anexado.');if(subMode)subPagLoad(cu.split('_')[1])}return}
   if(e.target.id==='modosub'){modoSub=e.target.value;render();return}
   if(e.target.id==='fotoin'){const f=e.target.files[0];if(!f)return;const id=meuId();if(!id)return;try{const url=await fotoArquivo(f);toast('Salvando a foto…');if(await put('fotos',id,{img:url,em:new Date().toISOString()}))toast('Foto atualizada.')}catch(err){toast('Não consegui usar essa imagem. Tente uma foto JPG ou PNG.')}return}
   if(e.target.id!=='impfile')return;const f=e.target.files[0];if(!f)return;const msg=$('#impmsg');
@@ -882,7 +910,7 @@ try{
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   let instEv=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;const b=$('#instalar');if(b)b.hidden=false});
   document.addEventListener('click',async e=>{if(e.target.closest('#instalar')&&instEv){instEv.prompt();await instEv.userChoice;instEv=null;$('#instalar').hidden=true}});
-  auth.onAuthStateChanged(u=>{fbUser=u;myEmail=u&&u.email?u.email.toLowerCase():'';if(!u){unsubs.forEach(x=>x());unsubs=[];dataUnsubs.forEach(x=>x());dataUnsubs=[];S.cfg=null;S.loaded=false;loginView();return}start();render()});
+  auth.onAuthStateChanged(u=>{fbUser=u;myEmail=u&&u.email?u.email.toLowerCase():'';if(!u){subMode=false;unsubs.forEach(x=>x());unsubs=[];dataUnsubs.forEach(x=>x());dataUnsubs=[];S.cfg=null;S.loaded=false;loginView();return}checkSub().then(ok=>{if(!ok){start();render()}})});
 }catch(e){$('#view').innerHTML='<p class="lead">Não consegui carregar o sistema. Confira a internet e recarregue a página.</p>'}
 }
 </script>
