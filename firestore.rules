@@ -43,6 +43,21 @@ service cloud.firestore {
       allow create: if isSub() && request.resource.data.sub == mySub();
       allow delete: if isSub() && resource.data.sub == mySub();
     }
+    match /recSub/{id} { allow read: if isSub() && resource.data.para in ['todas', mySub()]; }
+    match /liberacoes/{id} {
+      allow read: if isSub();
+      allow create: if isSub() && request.resource.data.sub == mySub();
+      allow delete: if isSub() && resource.data.sub == mySub();
+    }
+    match /esperaSub/{id} {
+      allow read, delete: if isSub() && resource.data.sub == mySub();
+      allow create: if isSub() && request.resource.data.sub == mySub();
+    }
+    match /aceites/{id} { allow get, write: if isSub() && id == mySub(); }
+    match /chamados/{id} {
+      allow read: if isSub() && resource.data.sub == mySub();
+      allow create: if isSub() && request.resource.data.sub == mySub() && request.resource.data.status == 'aberto';
+    }
     match /pedidosSub/{id} {
       allow read, delete: if isSub() && resource.data.sub == mySub();
       allow create: if isSub() && request.resource.data.sub == mySub();
