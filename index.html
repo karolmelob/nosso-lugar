@@ -1032,7 +1032,7 @@ function vFin(){const dona=finDona();
     ${FN.fix.length?`<ul class="list">${FN.fix.slice().sort((a,b)=>(Number(a.dia)||0)-(Number(b.dia)||0)).map(f=>`<li><span class="grow"><b>${esc(f.desc)}</b><br><span class="soft">dia ${esc(f.dia)} · ${esc(f.cat||'')}${f.ate?' · até '+esc(mesNome(f.ate)):''}</span></span><b>${brl(f.valor)}</b><button class="lnk" data-ffix="${esc(f.id)}">Editar</button></li>`).join('')}</ul>`:'<p class="vazio">Nenhuma despesa fixa. Ex.: cota da clínica, supervisão, análise pessoal.</p>'}</section></div>`}
   if(finTab==='pac'){const at=FN.pac.filter(p=>p.ativo!==false).sort((a,b)=>(a.nome||'').localeCompare(b.nome||'')),ina=FN.pac.filter(p=>p.ativo===false),DN=['','seg','ter','qua','qui','sex','sáb'];
     const li=p=>{const f=pacFalta(p);return `<li style="align-items:flex-start"><span class="grow"><b>${esc(p.nome)}</b><br><span class="soft">${p.cpf?'CPF '+esc(fmtCPF(p.cpf)):'sem CPF'}${p.email?' · '+esc(p.email):''}</span>${endTxt(p)?`<br><span class="soft">${esc(endTxt(p))}</span>`:''}${f.length?`<br><span class="pill p-warn">Falta ${esc(f.join(', '))}</span>`:''}</span><span class="soft" style="text-align:right">${Number(p.valor)?brl(p.valor)+'/sessão':''}${p.dia?`<br>${DN[p.dia]}${p.hora?' '+esc(p.hora):''}`:''}</span><button class="lnk" data-fpac="${esc(p.id)}">Editar</button></li>`};
-    body=`<section class="card"><div class="row sp"><h3>Pacientes</h3><button class="pri" data-fact="pac">Novo paciente</button></div><p class="soft" style="margin-top:0">Nome, CPF, e-mail e endereço são os dados que a contabilidade usa para emitir a nota.</p>${at.length?`<ul class="list">${at.map(li).join('')}</ul>`:'<p class="vazio">Nenhum paciente cadastrado ainda.</p>'}
+    body=`<section class="card"><div class="row sp"><h3>Pacientes</h3><div class="row"><button class="lnk" data-fact="imp">Importar planilha</button><input type="file" id="fimp" accept=".xlsx,.csv" hidden><button class="lnk" data-fact="modelo">Baixar modelo</button><button class="pri" data-fact="pac">Novo paciente</button></div></div><p class="soft" style="margin-top:0">Nome, CPF, e-mail e endereço são os dados que a contabilidade usa para emitir a nota.</p>${at.length?`<ul class="list">${at.map(li).join('')}</ul>`:'<p class="vazio">Nenhum paciente cadastrado ainda.</p>'}
     ${ina.length?`<details class="feitos"><summary>${ina.length} fora de atendimento</summary><ul class="list">${ina.map(li).join('')}</ul></details>`:''}</section>`}
   if(finTab==='cont'){const g=finConta(mes),nt=(FN.notas[mes]||{}).feitas||{},inc=g.filter(x=>x.pac&&pacFalta(x.pac).length),sem=g.find(x=>!x.k);
     body=`<section class="card"><div class="row sp"><h3>Notas de ${mesNome(mes)}</h3><div class="row noprint"><button data-fact="csv">Baixar planilha (CSV)</button><button data-act="imprimir">Imprimir ou salvar PDF</button></div></div>
@@ -1063,6 +1063,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.c
   if(d.fact==='ent'){if(!FN.pac.length)toast('Dica: cadastre os pacientes em "Pacientes" para eles aparecerem aqui.');return finLan('entrada')}
   if(d.fact==='sai')return finLan('saida');
   if(d.fact==='pac')return finPac();
+  if(d.fact==='modelo')return finModelo();
+  if(d.fact==='imp')return $('#fimp').click();
   if(d.fact==='gerar')return finGerar();
   if(d.fact==='perfil')return finPerfil();
   if(d.fact==='csv'){const g=finConta(mes).filter(x=>x.k);if(!g.length){toast('Nenhuma entrada com paciente neste mês.');return}
@@ -1071,6 +1073,44 @@ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.c
   if(d.fact==='copia')return baixar(`minhas-financas-${todayISO}.json`,JSON.stringify({formato:'nosso-lugar-fin-2',gerado:new Date().toISOString(),perfil:FN.perfil,pacientes:FN.pac,sessoes:FN.ses,lancamentos:FN.lan,fixas:FN.fix,notas:FN.notas},null,1));
 });
 document.addEventListener('change',async e=>{const k=e.target.dataset&&e.target.dataset.fnota;if(k===undefined||!finDona())return;const cur=Object.assign({},(FN.notas[mes]||{}).feitas||{});if(e.target.checked)cur[k]=todayISO;else delete cur[k];FN.notas[mes]={feitas:cur};render();await finPut('notas',mes,{feitas:cur})});
+/* importar pacientes de planilha: o arquivo é lido só no navegador da sócia */
+async function lerXlsx(buf){const u8=new Uint8Array(buf),dv=new DataView(buf);let e=u8.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('zip');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const ent={};
+  for(let i=0;i<n;i++){const met=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);ent[new TextDecoder().decode(u8.subarray(p+46,p+46+nl))]={met,csz,off};p+=46+nl+xl+cl}
+  const ler=async nome=>{const x=ent[nome];if(!x)return null;const h=x.off,ini=h+30+dv.getUint16(h+26,true)+dv.getUint16(h+28,true),dados=u8.subarray(ini,ini+x.csz);
+    if(x.met===0)return new TextDecoder().decode(dados);return await new Response(new Blob([dados]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()};
+  const xml=t=>new DOMParser().parseFromString(t,'application/xml');
+  const ss=[];const sst=await ler('xl/sharedStrings.xml');if(sst)[...xml(sst).getElementsByTagName('si')].forEach(si=>ss.push([...si.getElementsByTagName('t')].map(t=>t.textContent).join('')));
+  let alvo='xl/worksheets/sheet1.xml';if(!ent[alvo])alvo=Object.keys(ent).filter(k=>/^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort()[0];
+  const sh=xml(await ler(alvo)),rows=[];const col=r=>{let c=0;for(const ch of r.replace(/\d+/g,''))c=c*26+ch.charCodeAt(0)-64;return c-1};
+  [...sh.getElementsByTagName('row')].forEach(r=>{const l=[];[...r.getElementsByTagName('c')].forEach(c=>{const t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0];let val=v?v.textContent:'';if(t==='s')val=ss[Number(val)]||'';else if(t==='inlineStr')val=[...c.getElementsByTagName('t')].map(x=>x.textContent).join('');l[col(c.getAttribute('r')||'A')]=val});rows.push([...l].map(x=>x??''))});return rows}
+function lerCsv(t){t=t.replace(/^\ufeff/,'');const pl=t.split('\n')[0]||'',sep=(pl.match(/;/g)||[]).length>=(pl.match(/,/g)||[]).length?';':',';const rows=[];let r=[],c='',q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===sep){r.push(c);c=''}else if(ch==='\n'){r.push(c.replace(/\r$/,''));rows.push(r);r=[];c=''}else c+=ch}
+  if(c||r.length){r.push(c.replace(/\r$/,''));rows.push(r)}return rows}
+const semAc=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const IMP_COLS=[['nome',/^(nome|paciente|nome completo)/],['cpf',/^cpf/],['email',/^e-?mail/],['cep',/^cep/],['endereco',/^(endereco|rua|logradouro)/],['complemento',/^compl/],['bairro',/^bairro/],['cidade',/^(cidade|municipio)/],['uf',/^(uf|estado)$/],['valor',/^valor/],['dia',/^dia/],['hora',/^(hora|horario)/],['obs',/^obs/]];
+function impLinhas(rows){const hi=rows.findIndex(r=>r.some(c=>/^(nome|paciente)/.test(semAc(c))));if(hi<0)throw new Error('cab');const map=rows[hi].map(h=>{const k=IMP_COLS.find(([,re])=>re.test(semAc(h)));return k?k[0]:null});
+  const DIA={seg:1,segunda:1,ter:2,terca:2,qua:3,quarta:3,qui:4,quinta:4,sex:5,sexta:5,sab:6,sabado:6};
+  return rows.slice(hi+1).map(r=>{const o={};map.forEach((k,i)=>{if(k&&!o[k])o[k]=String(r[i]??'').trim()});return o}).filter(o=>o.nome).map(o=>{
+    let cpf=soDig(o.cpf);if(cpf&&cpf.length<11&&cpf.length>=8)cpf=cpf.padStart(11,'0');let cep=soDig(o.cep);if(cep&&cep.length<8&&cep.length>=6)cep=cep.padStart(8,'0');
+    const d=semAc(o.dia).replace(/[^a-z0-9]/g,'').replace(/feira$/,''),dia=DIA[d]||DIA[d.slice(0,3)]||(/^[1-6]$/.test(d)?Number(d):'');
+    const v=parseFloat(String(o.valor||'').replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'))||0;
+    return {nome:o.nome,cpf:cpf?(cpfOk(cpf)?fmtCPF(cpf):cpf):'',cpfRuim:!!cpf&&!cpfOk(cpf),email:(o.email||'').toLowerCase(),cep:cep?cep.replace(/(\d{5})(\d{3})/,'$1-$2'):'',endereco:o.endereco||'',complemento:o.complemento||'',bairro:o.bairro||'',cidade:o.cidade||'',uf:(o.uf||'').toUpperCase().slice(0,2),valor:v,dia:dia?String(dia):'',hora:o.hora||'',obs:o.obs||'',ativo:true}})}
+async function finImportar(f){let rows;try{rows=/\.xlsx$/i.test(f.name)?await lerXlsx(await f.arrayBuffer()):/\.(csv|txt)$/i.test(f.name)?lerCsv(await f.text()):null;if(!rows)throw new Error('tipo')}catch(e){toast(e.message==='tipo'?'Use uma planilha .xlsx (Excel) ou .csv.':'Não consegui ler essa planilha. Salve como .xlsx ou .csv e tente de novo.');return}
+  let l;try{l=impLinhas(rows)}catch(e){toast('Não achei a coluna "Nome" na planilha. Baixe o modelo para ver como organizar.');return}
+  if(!l.length){toast('A planilha não tem pacientes.');return}
+  const ja=p=>FN.pac.find(x=>(p.cpf&&soDig(x.cpf)===soDig(p.cpf))||semAc(x.nome)===semAc(p.nome)),novos=l.filter(p=>!ja(p)),rep=l.length-novos.length,ruins=novos.filter(p=>p.cpfRuim);
+  const f2=$('#dform');f2.innerHTML=`<h3>Importar ${novos.length} paciente${novos.length===1?'':'s'}</h3>
+  ${rep?`<p class="note">${rep===1?'1 já está cadastrado (mesmo nome ou CPF) e será pulado.':rep+' já estão cadastrados (mesmo nome ou CPF) e serão pulados.'}</p>`:''}
+  ${ruins.length?`<div class="banner" style="margin:0">CPF inválido em ${ruins.map(p=>esc(p.nome)).join(', ')}. Esses entram sem CPF; complete depois em Pacientes.</div>`:''}
+  ${novos.length?`<div style="max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px"><table><thead><tr><th>Nome</th><th>CPF</th><th>E-mail</th><th>Cidade</th></tr></thead><tbody>${novos.map(p=>`<tr><td>${esc(p.nome)}</td><td style="white-space:nowrap">${p.cpfRuim?'<span class="pill p-warn">inválido</span>':esc(p.cpf)}</td><td>${esc(p.email)}</td><td>${esc(p.cidade)}</td></tr>`).join('')}</tbody></table></div>`:'<p>Nada novo para importar.</p>'}
+  <div class="row sp"><span></span><div class="row"><button type="button" id="fcan">Cancelar</button>${novos.length?'<button class="pri" type="submit">Importar</button>':''}</div></div>`;
+  const dg=$('#dlg');$('#fcan').onclick=()=>dg.close();
+  f2.onsubmit=async e=>{e.preventDefault();const b=f2.querySelector('button.pri');b.disabled=true;b.textContent='Importando…';let c=0;const em=new Date().toISOString();
+    for(const p of novos){const o=Object.assign({},p,{criado:em});if(o.cpfRuim)o.cpf='';delete o.cpfRuim;if(await finPut('pacientes',uid(),o))c++}dg.close();toast(`${c} paciente${c===1?' importado':'s importados'}.`)};
+  dg.showModal()}
+function finModelo(){baixar('modelo-pacientes.csv','\ufeff'+['Nome;CPF;E-mail;CEP;Rua e número;Complemento;Bairro;Cidade;UF;Valor da sessão;Dia fixo;Horário;Observação','Maria da Silva;123.456.789-09;maria@exemplo.com;88010-000;Rua das Flores, 120;apto 302;Centro;Florianópolis;SC;180,00;quarta;14h;'].join('\n'),'text/csv;charset=utf-8')}
+document.addEventListener('change',e=>{if(e.target.id!=='fimp')return;const f=e.target.files[0];e.target.value='';if(f&&finDona())finImportar(f)});
 views.meufin=vFin;
 
 /* ---------- data ---------- */
