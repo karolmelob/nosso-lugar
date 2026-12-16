@@ -1019,7 +1019,7 @@ function vFin(){const dona=finDona();
   const tb=`<div class="tabs2 noprint">${tabs.map(([k,n])=>`<button data-ftab="${k}" class="${finTab===k?'on':''}">${n}</button>`).join('')}</div>`;
   let body='';
   if(finTab==='ses'){const cor={ok:'background:var(--terrabg);color:var(--terra)',fc:'background:var(--warnbg);color:var(--warn)',fn:'background:var(--line);color:var(--soft);text-decoration:line-through'};
-    body=`<section class="card"><div class="row sp"><h3>Sessões de ${mesNome(mes)}</h3><div class="row noprint"><button data-fact="gerar">Criar sessões do mês</button><button class="pri" data-fsesn="">Nova sessão</button></div></div>
+    body=lembCard()+`<section class="card"><div class="row sp"><h3>Sessões de ${mesNome(mes)}</h3><div class="row noprint"><button data-fact="gerar">Criar sessões do mês</button><button class="pri" data-fsesn="">Nova sessão</button></div></div>
     <p class="soft" style="margin-top:0">"Criar sessões do mês" usa o dia fixo de cada paciente e pula os dias em que a casa fecha. Toque numa data para marcar falta ou mudar o valor.</p>
     ${cob.length?`<ul class="list">${cob.map(x=>`<li style="align-items:flex-start;flex-wrap:wrap"><span class="grow" style="min-width:220px"><b>${esc((x.pac||{}).nome||'(paciente apagado)')}</b> ${sitPill(x)}<br><span class="soft">${x.n} sess${x.n===1?'ão':'ões'} · ${brl(x.dev)} · recebido ${brl(x.rec)}</span>
       <span class="row" style="gap:6px;margin-top:6px">${x.ses.map(s=>`<button data-fses="${esc(s.id)}" title="${esc(FIN_ST[s.st]||'')}${s.obs?' · '+esc(s.obs):''}" style="min-height:34px;padding:4px 10px;border:0;border-radius:99px;font-size:13px;font-weight:600;${cor[s.st]||cor.ok}">${esc(s.data.slice(8))}/${esc(s.data.slice(5,7))}${s.st==='fc'?' falta':''}</button>`).join('')}<button class="lnk" data-fsesn="${esc(x.k)}">+ sessão</button></span></span>
@@ -1187,6 +1187,35 @@ async function finImportarExtrato(f){let l;try{l=extLinhas(await lerPlanilha(f))
   dg.showModal()}
 document.addEventListener('change',async e=>{if(e.target.id!=='fext')return;const f=e.target.files[0];e.target.value='';if(f&&finDona())finImportarExtrato(f)});
 document.addEventListener('change',e=>{if(e.target.id!=='fimp')return;const f=e.target.files[0];e.target.value='';if(f&&finDona())finImportar(f)});
+/* lembretes de sessão pelo WhatsApp: abre o WhatsApp com a mensagem pronta; nada é enviado sozinho */
+const LEMB_PADRAO='Olá, {nome}! Passando para confirmar nossa sessão {dia} às {hora}. Posso contar com você?';
+let lembData='';
+const DSEM=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
+function waNum(t){let d=soDig(t);if(d.length===10||d.length===11)d='55'+d;return d.length>=12?d:''}
+function lembLista(dt){const dow=parseD(dt).getDay(),l=[];
+  FN.ses.filter(s=>s.data===dt&&s.st!=='fn').forEach(s=>{const p=pacDe(s.pac);if(p)l.push({p,s})});
+  // pacientes com dia fixo nesse dia da semana que ainda não têm a sessão criada
+  if(!fechadoEm(dt))FN.pac.filter(p=>p.ativo!==false&&Number(p.dia)===dow&&!l.some(x=>x.p.id===p.id)&&!FN.ses.some(s=>s.pac===p.id&&s.data===dt))
+    .forEach(p=>l.push({p,s:null}));
+  return l.sort((a,b)=>(soDig(a.p.hora)||'99').padStart(2,'0').localeCompare((soDig(b.p.hora)||'99').padStart(2,'0'))||a.p.nome.localeCompare(b.p.nome))}
+function lembTexto(p,dt){const d=parseD(dt),amanha=addDias(todayISO,1)===dt,hoje=todayISO===dt,dd=`${pad(d.getDate())}/${pad(d.getMonth()+1)}`;
+  const dia=hoje?`hoje (${dd})`:amanha?`amanhã, ${DSEM[d.getDay()]} (${dd})`:`${['no','na','na','na','na','na','no'][d.getDay()]} ${DSEM[d.getDay()]}, ${dd}`;
+  const nome=(p.social||p.nome||'').trim().split(/\s+/)[0];let t=(FN.perfil||{}).msgLembrete||LEMB_PADRAO;
+  t=p.hora?t.replace(/\{hora\}/g,p.hora):t.replace(/\s*(às|as)\s*\{hora\}/gi,'').replace(/\{hora\}/g,'');
+  return t.replace(/\{nome\}/g,nome).replace(/\{dia\}/g,dia)}
+function lembCard(){if(!lembData)lembData=addDias(todayISO,1);const dt=lembData,l=lembLista(dt),env=(FN.notas['lemb_'+dt]||{}).env||{},n=l.filter(x=>env[x.p.id]).length;
+  return `<section class="card" style="margin-bottom:22px"><div class="row sp"><h3>Lembretes pelo WhatsApp</h3><div class="row"><button class="lnk" data-flembmsg="1">Editar mensagem</button><input type="date" id="flembd" value="${esc(dt)}" style="width:auto"></div></div>
+  <p class="soft" style="margin-top:0">Toque em "Lembrar" e o WhatsApp abre com a mensagem pronta para ${dt===addDias(todayISO,1)?'amanhã':esc(fmtD(dt))}. Você só aperta enviar.${l.length?` ${n} de ${l.length} enviado${l.length>1?'s':''}.`:''}</p>
+  ${l.length?`<ul class="list">${l.map(({p})=>{const w=waNum(p.tel),ok=env[p.id];return `<li class="${ok?'done':''}"><span class="grow"><span class="t"><b>${esc(p.social||p.nome)}</b></span>${p.hora?` <span class="soft">· ${esc(p.hora)}</span>`:''}${w?'':'<br><span class="pill p-warn">Sem celular no cadastro</span>'}</span>
+    ${ok?`<span class="pill p-ok">Enviado</span><button class="lnk" style="color:var(--soft)" data-flembdes="${esc(p.id)}">Desfazer</button>`:''}
+    ${w?`<a class="lnk" style="font-weight:600;color:var(--acc);padding:8px 6px;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${w}?text=${encodeURIComponent(lembTexto(p,dt))}" data-flemb="${esc(p.id)}">${ok?'Lembrar de novo':'Lembrar'}</a>`:`<button class="lnk" data-fpac="${esc(p.id)}">Pôr celular</button>`}</li>`}).join('')}</ul>`:`<p class="vazio">Nenhuma sessão em ${esc(fmtD(dt))}.</p>`}</section>`}
+function lembMsg(){form('Mensagem do lembrete',[{k:'msg',l:'Use {nome}, {dia} e {hora}: o sistema troca pelo primeiro nome, o dia e o horário do paciente.',t:'textarea'}],{msg:(FN.perfil||{}).msgLembrete||LEMB_PADRAO},
+  o=>finPut('perfil','dados',Object.assign({},FN.perfil||{},{msgLembrete:o.msg&&o.msg!==LEMB_PADRAO?o.msg:''})))}
+const lembMarca=async(pid,on)=>{const k='lemb_'+lembData,env=Object.assign({},(FN.notas[k]||{}).env||{});if(on)env[pid]=new Date().toISOString();else delete env[pid];FN.notas[k]={env};render();await finPut('notas',k,{env})};
+document.addEventListener('click',e=>{if(!finDona())return;const a=e.target.closest&&e.target.closest('[data-flemb],[data-flembdes],[data-flembmsg]');if(!a)return;
+  if(a.dataset.flembmsg)return lembMsg();if(a.dataset.flembdes)return lembMarca(a.dataset.flembdes,false);
+  setTimeout(()=>lembMarca(a.dataset.flemb,true),300)});
+document.addEventListener('change',e=>{if(e.target.id==='flembd'&&finDona()){lembData=e.target.value||addDias(todayISO,1);render()}});
 views.meufin=vFin;
 
 /* ---------- data ---------- */
