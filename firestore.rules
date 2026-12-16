@@ -73,7 +73,7 @@ service cloud.firestore {
     // Nenhuma outra sócia, nem a administradora, tem acesso. Dados de pacientes são sensíveis (LGPD).
     match /fin/{dono}/{parte}/{id} {
       allow read, write: if request.auth != null && request.auth.uid == dono && canUse()
-        && parte in ['pacientes', 'lancamentos', 'notas'];
+        && parte in ['pacientes', 'lancamentos', 'notas', 'sessoes', 'fixas', 'perfil'];
     }
 
     // Dados do dia a dia (contas, salas, compras, mural etc.): todas as sócias leem e alteram.
