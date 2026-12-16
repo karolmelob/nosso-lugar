@@ -898,7 +898,9 @@ addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 // Só a própria sócia lê e grava estes dados: ficam em fin/{uid do login}/... e as regras do Firebase
 // barram qualquer outra pessoa, inclusive a administradora. Não entram no backup geral.
 const FIN_PILOTO=[/^karolayne/i];
-const finDona=()=>{const s=linkedSocia();return s&&FIN_PILOTO.some(r=>r.test(s.nome||''))?s:null};
+// No piloto, a área vale para o login da Karolayne. Ela é a administradora, então o login da administradora também conta
+// (o cadastro de sócia ligado a esse e-mail pode ser outro). Os dados ficam presos ao login, não ao "Ver como".
+const finDona=()=>{if(!fbUser)return null;if(isAdmin)return {nome:'admin'};const s=linkedSocia();return s&&FIN_PILOTO.some(r=>r.test(s.nome||''))?s:null};
 const FIN_FORMAS=['Pix','Transferência','Dinheiro','Cartão','Boleto','Outra'];
 const FIN_CATS=['Cota e aluguel da clínica','Supervisão','Análise pessoal','Cursos, livros e eventos','Impostos','Contador','Material e escritório','Outros'];
 const FN={uid:'',pac:[],lan:[],notas:{},ok:false};let finTab='lanc';
@@ -942,7 +944,7 @@ function vFin(){const dona=finDona();
   if(!dona)return `<h2>Minhas finanças</h2><p class="lead">Esta área está em teste e ainda não foi liberada para você.${isAdmin?' Ela é pessoal: só a própria sócia vê os dados dela, por isso a administradora também não vê o que as outras lançam.':''}</p>`;
   finStart();
   const top=`<div class="row sp" style="margin-bottom:6px"><h2>Minhas finanças</h2><div class="row noprint">${mnav()}<button data-fact="sai">Nova saída</button><button class="pri" data-fact="ent">Nova entrada</button></div></div>
-  <p class="lead">Suas entradas, saídas e o cadastro dos seus pacientes para a emissão das notas. <b>Só você vê esta página</b>: nem as outras sócias nem a administradora têm acesso a estes dados.</p>`;
+  <p class="lead">Suas entradas, saídas e o cadastro dos seus pacientes para a emissão das notas. <b>Só você vê esta página</b>: os dados ficam presos ao seu login, e nenhuma outra sócia tem acesso a eles.</p>`;
   if(FN.erro&&!FN.ok)return top+'<div class="banner">Ainda não consigo abrir seus dados. A administradora precisa publicar as regras novas do Firebase.</div>';
   if(!FN.ok)return top+'<p class="soft">Carregando…</p>';
   const r=finMes(mes),tabs=[['lanc','Entradas e saídas'],['pac','Pacientes'],['cont','Para a contabilidade']];
