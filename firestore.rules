@@ -18,11 +18,12 @@ service cloud.firestore {
     function mySub() { return get(subPath()).data.subId; }
 
     // Configuração geral: todas as sócias leem, só a administradora altera.
-    // Antes de existir, quem estiver logada pode criá-la (importação inicial) e vira a administradora.
+    // A importação inicial já foi feita: ninguém pode mais criar nem apagar esta configuração,
+    // e a administradora não pode ser trocada por engano ao salvar.
     match /config/geral {
-      allow read: if canUse() || (request.auth != null && !hasCfg());
-      allow create: if request.auth != null && !hasCfg() && request.resource.data.adminUid == request.auth.uid;
-      allow update, delete: if isAdmin();
+      allow read: if canUse();
+      allow create, delete: if false;
+      allow update: if isAdmin() && request.resource.data.adminUid == resource.data.adminUid;
     }
 
     // Divisão das atividades: todas leem, só a administradora altera.
