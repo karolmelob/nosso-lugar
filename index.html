@@ -919,6 +919,11 @@ const finDel=(parte,id)=>write(()=>finRef(parte,id).delete());
 const soDig=v=>String(v||'').replace(/\D/g,'');
 const fmtCPF=v=>{const d=soDig(v);return d.length===11?d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4'):String(v||'')};
 function cpfOk(v){const d=soDig(v);if(d.length!==11||/^(\d)\1+$/.test(d))return false;const dv=n=>{let s=0;for(let i=0;i<n;i++)s+=Number(d[i])*(n+1-i);const r=s*10%11;return r===10?0:r};return dv(9)===Number(d[9])&&dv(10)===Number(d[10])}
+// CNPJ numérico ou alfanumérico (novo formato da Receita): letras valem código ASCII menos 48
+const cnpjLimpo=v=>String(v||'').toUpperCase().replace(/[^0-9A-Z]/g,'');
+function cnpjOk(v){const c=cnpjLimpo(v);if(!/^[0-9A-Z]{12}[0-9]{2}$/.test(c)||/^(\d)\1+$/.test(c))return false;const val=ch=>ch.charCodeAt(0)-48;
+  const dv=n=>{let s=0,w=n-7;for(let i=0;i<n;i++){s+=val(c[i])*w;w=w===2?9:w-1}const r=s%11;return r<2?0:11-r};return dv(12)===Number(c[12])&&dv(13)===Number(c[13])}
+const fmtCNPJ=v=>{const c=cnpjLimpo(v);return c.length===14?`${c.slice(0,2)}.${c.slice(2,5)}.${c.slice(5,8)}/${c.slice(8,12)}-${c.slice(12)}`:String(v||'')};
 const pacDe=id=>FN.pac.find(p=>p.id===id);
 const endTxt=p=>[[p.endereco,p.complemento].filter(Boolean).join(', '),p.bairro,[p.cidade,p.uf].filter(Boolean).join('/'),p.cep?'CEP '+p.cep:''].filter(Boolean).join(' · ');
 const pacFalta=p=>{const f=[];if(!cpfOk(p.cpf))f.push('CPF');if(!p.email)f.push('e-mail');if(!p.endereco||!p.cidade)f.push('endereço');return f};
@@ -937,7 +942,7 @@ const FF={
   sai:[{k:'data',l:'Data',t:'date',req:1},{k:'desc',l:'Descrição',req:1,ph:'Ex.: supervisão com ...'},{k:'cat',l:'Categoria',t:'select',o:FIN_CATS},{k:'valor',l:'Valor pago (R$)',t:'number'},{k:'forma',l:'Forma de pagamento',t:'select',o:FIN_FORMAS}],
   ses:[{k:'pac',l:'Paciente',t:'select',get o(){return pacOpts()}},{k:'data',l:'Data',t:'date',req:1},{k:'valor',l:'Valor (R$; vazio usa o valor da sessão do paciente)',t:'number'},{k:'st',l:'Situação',t:'select',o:Object.entries(FIN_ST)},{k:'obs',l:'Observação (opcional)'}],
   fix:[{k:'desc',l:'Despesa',req:1,ph:'Ex.: supervisão mensal'},{k:'cat',l:'Categoria',t:'select',o:FIN_CATS},{k:'valor',l:'Valor (R$)',t:'number'},{k:'dia',l:'Dia do mês',t:'number',d:10},{k:'forma',l:'Forma de pagamento',t:'select',o:FIN_FORMAS},{k:'desde',l:'Começa em',t:'month'},{k:'ate',l:'Último mês (deixe vazio se não tem fim)',t:'month'}],
-  perfil:[{k:'nome',l:'Seu nome completo',req:1},{k:'cpf',l:'Seu CPF',ph:'000.000.000-00'},{k:'registro',l:'Registro profissional (opcional)',ph:'Ex.: CRP 12/00000'},{k:'endereco',l:'Endereço do consultório',ph:'Rua, número, bairro'},{k:'cidade',l:'Cidade',d:'Florianópolis'},{k:'servico',l:'Tipo de atendimento no recibo',d:'psicanálise'}]
+  perfil:[{k:'tipo',l:'Você emite o recibo como',t:'select',o:[['pf','Pessoa física (CPF)'],['pj','Empresa (CNPJ)']]},{k:'nome',l:'Seu nome completo',req:1},{k:'cpf',l:'Seu CPF',ph:'000.000.000-00'},{k:'cnpjPf',l:'CNPJ de pessoa física, o "CNPJ técnico" (se você já tiver)',ph:'00.000.000/0000-00'},{k:'razao',l:'Empresa: razão social',ph:'Só se você atende pela empresa'},{k:'cnpj',l:'Empresa: CNPJ',ph:'00.000.000/0000-00'},{k:'registro',l:'Registro profissional (opcional)',ph:'Ex.: CRP 12/00000'},{k:'endereco',l:'Endereço do consultório',ph:'Rua, número, bairro'},{k:'cidade',l:'Cidade',d:'Florianópolis'},{k:'servico',l:'Tipo de atendimento no recibo',d:'psicanálise'}]
 };
 function finPac(id){const cur=id?pacDe(id):null;
   form(cur?'Editar paciente':'Novo paciente',FF.pac,cur||{},async o=>{if(o.cpf&&!cpfOk(o.cpf)){toast('Esse CPF não parece válido. Confira os números.');return false}
@@ -985,7 +990,7 @@ function finBarras(o){const l=Object.entries(o).filter(x=>x[1]>0).sort((a,b)=>b[
   return `<div style="display:grid;grid-template-columns:minmax(0,max-content) minmax(80px,1fr) max-content;gap:10px 12px;align-items:center">${l.map(([k,v])=>`<span style="font-size:14px">${esc(k)}</span><span title="${esc(k)}: ${brl(v)} (${Math.round(v/tot*100)}%)" style="display:block;height:12px;border-radius:0 4px 4px 0;background:var(--terra);width:${Math.max(2,v/mx*100)}%"></span><b style="font-size:14px;text-align:right">${brl(v)} <span class="soft" style="font-weight:400">${Math.round(v/tot*100)}%</span></b>`).join('')}</div>`}
 const porCat=l=>l.reduce((o,x)=>{const k=x.cat||'Outros';o[k]=(o[k]||0)+(Number(x.valor)||0);return o},{});
 function finAno(a){const ate=a===todayISO.slice(0,4)?Number(todayISO.slice(5,7)):12;const rows=[];for(let i=1;i<=ate;i++){const m=a+'-'+pad(i),r=finMes(m),pf=somaV(r.ent.filter(x=>x.pac));rows.push({m,pf,out:r.te-pf,te:r.te,ts:r.ts,sal:r.te-r.ts})}while(rows.length>1&&!rows[0].te&&!rows[0].ts)rows.shift();return rows}
-function finRecibo(pacId){const p=pacDe(pacId)||{},pf=FN.perfil||{};if(!pf.nome){toast('Antes, preencha seus dados para o recibo.');return finPerfil()}
+function finRecibo(pacId){const p=pacDe(pacId)||{},pf=FN.perfil||{},pj=pf.tipo==='pj';if(!pf.nome||(pj&&!pf.cnpj)){toast('Antes, preencha seus dados para o recibo.');return finPerfil()}
   const ent=finMes(mes).ent.filter(x=>x.pac===pacId),v=somaV(ent);if(!v){toast('Nenhum pagamento deste paciente neste mês.');return}
   const ses=FN.ses.filter(s=>s.pac===pacId&&(s.data||'').startsWith(mes)&&s.st!=='fn').sort((a,b)=>a.data.localeCompare(b.data));
   const datas=ses.map(s=>parseD(s.data).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})).join(', ');
@@ -993,11 +998,14 @@ function finRecibo(pacId){const p=pacDe(pacId)||{},pf=FN.perfil||{};if(!pf.nome)
   const ult=ent.map(x=>x.data).sort().pop()||todayISO,d=parseD(ult).toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'});
   w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Recibo ${esc(p.nome||'')} ${esc(mesNome(mes))}</title><style>body{font:16px/1.7 Georgia,serif;max-width:660px;margin:60px auto;padding:0 24px;color:#222}h1{font-size:30px;letter-spacing:.08em;text-align:center;margin-bottom:6px}.v{text-align:center;font-size:22px;margin:0 0 36px}.ass{margin-top:80px;text-align:center;border-top:1px solid #555;padding-top:8px;width:340px;margin-left:auto;margin-right:auto;line-height:1.5}.s{font-size:14px;color:#555}@media print{button{display:none}}</style></head><body>
   <h1>RECIBO</h1><p class="v">${brl(v)}</p>
-  <p>Recebi de <b>${esc(p.nome||'')}</b>${p.cpf?`, CPF ${esc(fmtCPF(p.cpf))}`:''}, a quantia de <b>${brl(v)}</b> (${esc(extenso(v))}), referente a ${ses.length?`${ses.length} ${ses.length>1?'sessões':'sessão'}`:'atendimentos'} de ${esc(pf.servico||'psicanálise')} do mês de ${esc(mesNome(mes))}${datas?` (${esc(datas)})`:''}.</p>
+  <p>${pj?'Recebemos':'Recebi'} de <b>${esc(p.nome||'')}</b>${p.cpf?`, CPF ${esc(fmtCPF(p.cpf))}`:''}, a quantia de <b>${brl(v)}</b> (${esc(extenso(v))}), referente a ${ses.length?`${ses.length} ${ses.length>1?'sessões':'sessão'}`:'atendimentos'} de ${esc(pf.servico||'psicanálise')} do mês de ${esc(mesNome(mes))}${datas?` (${esc(datas)})`:''}.</p>
   <p>${esc(pf.cidade||'Florianópolis')}, ${esc(d)}.</p>
-  <div class="ass"><b>${esc(pf.nome)}</b>${pf.cpf?`<br><span class="s">CPF ${esc(fmtCPF(pf.cpf))}</span>`:''}${pf.registro?`<br><span class="s">${esc(pf.registro)}</span>`:''}${pf.endereco?`<br><span class="s">${esc(pf.endereco)}</span>`:''}</div>
+  <div class="ass">${pj?`<b>${esc(pf.razao||pf.nome)}</b><br><span class="s">CNPJ ${esc(fmtCNPJ(pf.cnpj))}</span><br><span class="s">Responsável: ${esc(pf.nome)}</span>`:`<b>${esc(pf.nome)}</b>${pf.cpf?`<br><span class="s">CPF ${esc(fmtCPF(pf.cpf))}</span>`:''}${pf.cnpjPf?`<br><span class="s">CNPJ ${esc(fmtCNPJ(pf.cnpjPf))}</span>`:''}`}${pf.registro?`<br><span class="s">${esc(pf.registro)}</span>`:''}${pf.endereco?`<br><span class="s">${esc(pf.endereco)}</span>`:''}</div>
   <p style="text-align:center;margin-top:40px"><button onclick="print()">Imprimir ou salvar PDF</button></p></body></html>`);w.document.close()}
-function finPerfil(){form('Seus dados para os recibos',FF.perfil,Object.assign({nome:(linkedSocia()||{}).nome||''},FN.perfil),async o=>{if(o.cpf&&!cpfOk(o.cpf)){toast('Esse CPF não parece válido.');return false}o.cpf=o.cpf?fmtCPF(o.cpf):'';return finPut('perfil','dados',o)})}
+function finPerfil(){form('Seus dados para os recibos',FF.perfil,Object.assign({nome:(linkedSocia()||{}).nome||''},FN.perfil),async o=>{if(o.cpf&&!cpfOk(o.cpf)){toast('Esse CPF não parece válido.');return false}
+  for(const k of ['cnpjPf','cnpj'])if(o[k]&&!cnpjOk(o[k])){toast('Esse CNPJ não parece válido. Confira os números.');return false}
+  if(o.tipo==='pj'&&(!o.cnpj||!o.razao)){toast('Para emitir como empresa, preencha a razão social e o CNPJ.');return false}
+  o.cpf=o.cpf?fmtCPF(o.cpf):'';o.cnpjPf=o.cnpjPf?fmtCNPJ(o.cnpjPf):'';o.cnpj=o.cnpj?fmtCNPJ(o.cnpj):'';return finPut('perfil','dados',o)})}
 function vFin(){const dona=finDona();
   if(!dona)return `<h2>Minhas finanças</h2><p class="lead">Esta área está em teste e ainda não foi liberada para você.</p>`;
   finStart();
@@ -1038,7 +1046,7 @@ function vFin(){const dona=finDona();
     <div><table class="stack"><thead><tr><th>Mês</th><th class="n">Recebido de pacientes</th><th class="n">Outras entradas</th><th class="n">Saídas</th><th class="n">Saldo</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${MESES[Number(x.m.slice(5))-1]}</td><td class="n">${brl(x.pf)}</td><td class="n">${brl(x.out)}</td><td class="n">${brl(x.ts)}</td><td class="n"><b>${brl(x.sal)}</b></td></tr>`).join('')}<tr><td><b>Total</b></td><td class="n"><b>${brl(T('pf'))}</b></td><td class="n"><b>${brl(T('out'))}</b></td><td class="n"><b>${brl(T('ts'))}</b></td><td class="n"><b>${brl(T('sal'))}</b></td></tr></tbody></table></div></section>
     <section class="card" style="margin-top:22px"><h3>Para onde foi o dinheiro em ${a}</h3>${finBarras(porCat(saiAno))}</section>`}
   const pf=FN.perfil||{};
-  return top+stats+tb+body+`<div class="g2 noprint" style="margin-top:22px"><section class="card"><div class="row sp"><h3>Seus dados para os recibos</h3><button data-fact="perfil">${pf.nome?'Editar':'Preencher'}</button></div><p class="soft" style="margin-top:0">${pf.nome?`${esc(pf.nome)}${pf.cpf?' · CPF '+esc(pf.cpf):''}${pf.registro?' · '+esc(pf.registro):''}`:'Nome, CPF e registro que aparecem no recibo do paciente.'}</p></section>
+  return top+stats+tb+body+`<div class="g2 noprint" style="margin-top:22px"><section class="card"><div class="row sp"><h3>Seus dados para os recibos</h3><button data-fact="perfil">${pf.nome?'Editar':'Preencher'}</button></div><p class="soft" style="margin-top:0">${pf.nome?(pf.tipo==='pj'?`Emite como empresa: ${esc(pf.razao||'')} · CNPJ ${esc(pf.cnpj||'')}`:`${esc(pf.nome)}${pf.cpf?' · CPF '+esc(pf.cpf):''}${pf.cnpjPf?' · CNPJ '+esc(pf.cnpjPf):''}`)+(pf.registro?' · '+esc(pf.registro):''):'Nome, CPF ou CNPJ e registro que aparecem no recibo do paciente.'}</p></section>
   <section class="card"><h3>Cópia dos seus dados</h3><p class="soft" style="margin-top:0">O backup geral do consultório não inclui esta área, justamente para ninguém mais ter acesso. Baixe sua própria cópia de vez em quando e guarde num lugar seguro.</p><button data-fact="copia">Baixar minha cópia</button></section></div>`}
 const csvC=v=>{const s=String(v??'');return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
 const csvN=v=>(Number(v)||0).toFixed(2).replace('.',',');
