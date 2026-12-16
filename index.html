@@ -1093,7 +1093,7 @@ const UFS={acre:'AC',alagoas:'AL',amapa:'AP',amazonas:'AM',bahia:'BA',ceara:'CE'
 const ufDe=v=>{const t=semAc(v);return UFS[t]||(/^[a-z]{2}$/.test(t)?t.toUpperCase():String(v||'').toUpperCase().slice(0,2))};
 function impLinhas(rows){const hi=rows.findIndex(r=>r.some(c=>/^(nome|paciente)/.test(semAc(c))));if(hi<0)throw new Error('cab');const map=rows[hi].map(h=>{const k=IMP_COLS.find(([,re])=>re.test(semAc(h)));return k?k[0]:null});
   const DIA={seg:1,segunda:1,ter:2,terca:2,qua:3,quarta:3,qui:4,quinta:4,sex:5,sexta:5,sab:6,sabado:6};
-  return rows.slice(hi+1).map(r=>{const o={};map.forEach((k,i)=>{if(k&&!o[k])o[k]=String(r[i]??'').trim()});return o}).filter(o=>o.nome).map(o=>{
+  return rows.slice(hi+1).map(r=>{const o={};map.forEach((k,i)=>{const v=String(r[i]??'').replace(/\s+/g,' ').trim();if(k&&!o[k]&&!/^[-–—]*$/.test(v))o[k]=v});return o}).filter(o=>o.nome).map(o=>{
     let cpf=soDig(o.cpf);if(cpf&&cpf.length<11&&cpf.length>=8)cpf=cpf.padStart(11,'0');let cep=soDig(o.cep);if(cep&&cep.length<8&&cep.length>=6)cep=cep.padStart(8,'0');
     const d=semAc(o.dia).replace(/[^a-z0-9]/g,'').replace(/feira$/,''),dia=DIA[d]||DIA[d.slice(0,3)]||(/^[1-6]$/.test(d)?Number(d):'');
     const v=parseFloat(String(o.valor||'').replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'))||0;
