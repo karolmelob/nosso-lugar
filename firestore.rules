@@ -79,9 +79,34 @@ service cloud.firestore {
         && parte in ['pacientes', 'lancamentos', 'notas', 'sessoes', 'fixas', 'perfil'];
     }
 
-    // Dados do dia a dia (contas, salas, compras, mural etc.): todas as sócias leem e alteram.
+    // Mural, recados para todas: todas as sócias leem e escrevem. Aqui só ficam recados gerais (para == '').
+    match /recados/{id} {
+      allow read: if canUse() && resource.data.para == '';
+      allow create: if canUse() && request.resource.data.para == '';
+      allow update: if canUse() && resource.data.para == '' && request.resource.data.para == '';
+      allow delete: if canUse() && resource.data.para == '';
+    }
+
+    // Recados "só para uma sócia": só quem escreveu e quem recebeu leem, pelo e-mail do login.
+    // Nenhuma outra sócia, nem a administradora, consegue ler, nem direto no banco.
+    function myMail() { return request.auth.token.email.lower(); }
+    function isParte() {
+      return canUse() && request.auth.token.email != null
+        && (resource.data.de == myMail() || resource.data.para == myMail());
+    }
+    match /recPriv/{id} {
+      allow read, delete: if isParte();
+      allow create: if canUse() && request.auth.token.email != null
+        && request.resource.data.keys().hasOnly(['texto', 'de', 'para', 'paraId', 'por', 'em', 'fixado'])
+        && request.resource.data.de == myMail()
+        && request.resource.data.para is string && request.resource.data.para != myMail()
+        && request.resource.data.para in get(cfgPath()).data.emails;
+      allow update: if isParte() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fixado']);
+    }
+
+    // Dados do dia a dia (contas, salas, compras, votações etc.): todas as sócias leem e alteram.
     match /{col}/{id} {
-      allow read, write: if canUse() && !(col in ['config', 'delegacoes', 'fin']);
+      allow read, write: if canUse() && !(col in ['config', 'delegacoes', 'fin', 'recados', 'recPriv']);
     }
   }
 }
