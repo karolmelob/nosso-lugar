@@ -192,7 +192,7 @@ const AREAS=[
 ];
 const DEF={socias:[],salas:[],fixas:[],checklist:[],atividades:[]};
 
-const S={pedSala:[],recSub:[],liberacoes:[],espera:[],aceites:{},subCham:[],pedidos:[],allRes:[],sublocs:[],subPag:{},manual:[],fechamentos:[],inventario:[],impostos:[],impPag:{},compIdx:{},posts:[],fotos:{},recados:[],atas:[],avulsas:[],encontros:{},votacoes:[],cotAll:{},insc:[],itens:[],comp:null,dels:{},cfg:null,contas:[],reservas:[],forn:[],cham:[],prazos:[],chk:null,loaded:false,offline:false,readonly:false};
+const S={pedSala:[],recSub:[],liberacoes:[],espera:[],aceites:{},subCham:[],pedidos:[],allRes:[],sublocs:[],subPag:{},manual:[],fechamentos:[],inventario:[],impostos:[],impPag:{},compIdx:{},posts:[],fotos:{},recados:[],recPriv:[],atas:[],avulsas:[],encontros:{},votacoes:[],cotAll:{},insc:[],itens:[],comp:null,dels:{},cfg:null,contas:[],reservas:[],forn:[],cham:[],prazos:[],chk:null,loaded:false,offline:false,readonly:false};
 let unComp=null,unCot=null, db=null, mes=todayISO.slice(0,7), sala=null, unChk=null;
 let me='',viewAs='',fbUser=null,myEmail='',isAdmin=false;try{viewAs=localStorage.getItem('nl-veras')||''}catch(e){}
 const linkedSocia=()=>socias().find(s=>(s.email||'').trim().toLowerCase()===myEmail);
@@ -490,7 +490,9 @@ function caixaAno(ano){
     const saldo=cot+nel-sai;acum+=saldo;rows.push({k,cot,nel,sai,saldo,acum})}
   return rows;
 }
-const recVis=()=>S.recados.filter(x=>!x.para||x.para===meuId()||x.por===me);
+// Recados "só para uma sócia" ficam em recPriv: o banco só entrega a quem escreveu e a quem recebeu (pelo e-mail do login).
+const privVis=()=>S.recPriv.map(x=>Object.assign({},x,{para:x.paraId||'x',priv:true,mine:x.de===myEmail}));
+const recVis=()=>S.recados.filter(x=>!x.para).concat(privVis());
 const nomeDe=id=>(socias().find(x=>x.id===id)||{}).nome||'';
 const TIPOS=['Texto da semana','Nós entre Linhas','Aviso','Bastidores','Outro'];
 const STATUS=[['ideia','Ideia','p-n'],['producao','Em produção','p-warn'],['pronto','Pronto','p-acc'],['postado','Postado','p-ok']];
@@ -536,7 +538,7 @@ function vMural(){
   <div class="g2">
     <div>
       <section class="card hero" style="margin-bottom:18px"><div class="row sp"><h3>Recados</h3><button class="pri" data-act="novo-recado">Novo recado</button></div>
-        ${rec.length?`<ul class="list">${rec.slice(0,40).map(x=>`<li style="align-items:flex-start">${av(x.por,36)}<span class="grow">${x.fixado?'<span class="pill p-terra" style="margin-bottom:4px">Fixado</span><br>':''}${x.para?`<span class="pill p-acc" style="margin-bottom:4px">${x.por===me?'Para '+esc(nomeDe(x.para).split(' ')[0]):'Só para você'}</span><br>`:''}<span style="white-space:pre-wrap">${esc(x.texto)}</span><br><span class="soft">${esc(x.por||'')} · ${esc(fmtDH(x.em))}</span></span>${isAdmin||x.por===me?`<span style="display:grid"><button class="lnk" data-recfix="${esc(x.id)}">${x.fixado?'Desafixar':'Fixar'}</button><button class="lnk" style="color:var(--bad)" data-recdel="${esc(x.id)}">Apagar</button></span>`:''}</li>`).join('')}</ul>`:'<p class="vazio">Nenhum recado ainda.</p>'}
+        ${rec.length?`<ul class="list">${rec.slice(0,40).map(x=>`<li style="align-items:flex-start">${av(x.por,36)}<span class="grow">${x.fixado?'<span class="pill p-terra" style="margin-bottom:4px">Fixado</span><br>':''}${x.priv?`<span class="pill p-acc" style="margin-bottom:4px">${x.mine?'Só para '+esc(nomeDe(x.para).split(' ')[0]):'Só para você'}</span><br>`:''}<span style="white-space:pre-wrap">${esc(x.texto)}</span><br><span class="soft">${esc(x.por||'')} · ${esc(fmtDH(x.em))}</span></span>${x.priv||isAdmin||x.por===me?`<span style="display:grid"><button class="lnk" data-recfix="${esc(x.id)}">${x.fixado?'Desafixar':'Fixar'}</button><button class="lnk" style="color:var(--bad)" data-recdel="${esc(x.id)}">Apagar</button></span>`:''}</li>`).join('')}</ul>`:'<p class="vazio">Nenhum recado ainda.</p>'}
       </section>
       <section><div class="row sp" style="margin-bottom:10px"><h3>Votações</h3><button data-act="nova-votacao">Propor votação</button></div>
         ${ab.length?ab.map(votoCard).join(''):'<p class="empty">Nenhuma votação aberta.</p>'}
@@ -690,7 +692,7 @@ function vMinha(){
     </section>
     <div style="display:grid;gap:18px;align-content:start">
       ${(()=>{const l=S.posts.filter(p=>p.autora===me&&p.status!=='postado'&&(!p.data||p.data>=todayISO)).sort((a,b)=>(a.data||'9').localeCompare(b.data||'9'));return l.length?`<section class="card"><div class="row sp"><h3>Seus posts</h3><a class="soft" href="#insta">instagram</a></div><ul class="list">${l.map(p=>`<li><span class="grow">${esc(p.titulo||'')}<br><span class="soft">${p.data?esc(fmtD(p.data)):'sem data'} · ${esc(p.tipo||'')}</span></span>${stPill(p.status)}</li>`).join('')}</ul></section>`:''})()}
-      ${(()=>{const eu=meuId();const l=S.recados.filter(x=>x.para&&x.para===eu).sort((a,b)=>(b.em||'').localeCompare(a.em||'')).slice(0,5);return l.length?`<section class="card hero"><div class="row sp"><h3>Recados para você</h3><a href="#mural" style="color:var(--acc)">mural</a></div><ul class="list">${l.map(x=>`<li style="align-items:flex-start">${av(x.por,30)}<span class="grow"><span style="white-space:pre-wrap">${esc(x.texto)}</span><br><span class="soft">${esc(x.por||'')} · ${esc(fmtDH(x.em))}</span></span></li>`).join('')}</ul></section>`:''})()}
+      ${(()=>{const eu=meuId();const l=privVis().filter(x=>!x.mine).sort((a,b)=>(b.em||'').localeCompare(a.em||'')).slice(0,5);return l.length?`<section class="card hero"><div class="row sp"><h3>Recados para você</h3><a href="#mural" style="color:var(--acc)">mural</a></div><ul class="list">${l.map(x=>`<li style="align-items:flex-start">${av(x.por,30)}<span class="grow"><span style="white-space:pre-wrap">${esc(x.texto)}</span><br><span class="soft">${esc(x.por||'')} · ${esc(fmtDH(x.em))}</span></span></li>`).join('')}</ul></section>`:''})()}
       ${(()=>{const eu=meuId();const pend=S.votacoes.filter(v=>v.aberta!==false&&!(v.votos||{})[eu]);return pend.length?`<section class="card hero"><div class="row sp"><h3>Votações para você</h3><a href="#mural" style="color:var(--acc)">votar</a></div><ul class="list">${pend.map(v=>`<li>${esc(v.titulo)}</li>`).join('')}</ul></section>`:''})()}
       ${(()=>{const p=pedAbertos().filter(x=>me&&pedPara(x)===me).sort((a,b)=>(a.em||'').localeCompare(b.em||''));if(!p.length)return '';const sn=id=>(((cfg().salas||[]).find(x=>x.id===id)||{}).nome)||'';const sb=id=>S.sublocs.find(x=>x.id===id)||{};return `<section class="card hero"><h3>Pedidos de sublocatárias</h3><ul class="list">${p.map(x=>`<li><span class="grow"><b>${esc(sb(x.sub).nome||'')}</b> pede <b>${['','segunda','terça','quarta','quinta','sexta','sábado'][x.dia]} às ${esc(x.hora)}h</b><br><span class="soft">${esc(sn(x.sala))}${sb(x.sub).socia&&sb(x.sub).socia!==me?' · sublocatária de '+esc(sb(x.sub).socia):''}</span></span><button class="lnk" style="color:var(--ok)" data-pedok="${esc(x.id)}">Aceitar</button><button class="lnk" style="color:var(--soft)" data-pedno="${esc(x.id)}">Recusar</button></li>`).join('')}</ul></section>`})()}
       ${extrasHTML()}
@@ -796,8 +798,8 @@ document.addEventListener('click',async e=>{
   if(d.voto){const [vid,k]=d.voto.split('|');const eu=meuId();if(!eu){toast('Não sei quem você é ainda.');return}await write(()=>db.collection('votacoes').doc(vid).update({['votos.'+eu]:k}));return}
   if(d.votfim){await write(()=>db.collection('votacoes').doc(d.votfim).update({aberta:false,encerradaEm:todayISO}));return}
   if(d.votdel){if(b.dataset.c){await del('votacoes',d.votdel)}else{b.dataset.c=1;b.textContent='Toque de novo para apagar'}return}
-  if(d.recdel){if(b.dataset.c){await del('recados',d.recdel)}else{b.dataset.c=1;b.textContent='Confirmar'}return}
-  if(d.recfix){const x=S.recados.find(r=>r.id===d.recfix);if(x)await write(()=>db.collection('recados').doc(x.id).update({fixado:!x.fixado}));return}
+  if(d.recdel){if(b.dataset.c){await del(S.recPriv.some(r=>r.id===d.recdel)?'recPriv':'recados',d.recdel)}else{b.dataset.c=1;b.textContent='Confirmar'}return}
+  if(d.recfix){const pv=S.recPriv.find(r=>r.id===d.recfix),x=pv||S.recados.find(r=>r.id===d.recfix);if(x)await write(()=>db.collection(pv?'recPriv':'recados').doc(x.id).update({fixado:!x.fixado}));return}
   if(d.ata){const c=S.atas.find(x=>x.id===d.ata);form('Editar ata',F.ata,c,o=>put('atas',c.id,Object.assign({},stripId(c),o)),()=>del('atas',c.id));return}
   if(d.avudel){if(b.dataset.c){await del('avulsas',d.avudel)}else{b.dataset.c=1;b.textContent='Confirmar'}return}
   if(d.nelok){const c=S.insc.find(x=>x.id===d.nelok);await put('inscricoes',c.id,Object.assign({},stripId(c),{espera:false}));return}
@@ -876,14 +878,19 @@ document.addEventListener('click',async e=>{
         if(S.posts.some(p=>p.data===iso&&p.tipo==='Texto da semana'))continue;if(await put('posts','qua-'+iso,{data:iso,hora:'',tipo:'Texto da semana',titulo:'Texto da semana',autora:'',status:'ideia',por:me||''}))n++}
       toast(n?`${n} quarta${n>1?'s':''} criada${n>1?'s':''}. Agora cada sócia pode tocar em "Quero escrever".`:'As quartas deste mês já estão no calendário.');return}
     case 'novo-post':return form('Novo post',F.post,{data:todayISO,status:'ideia',tipo:TIPOS[0]},o=>put('posts',uid(),Object.assign({por:me||''},o)));
-    case 'novo-recado':return form('Novo recado',[{k:'para',l:'Para',t:'select',o:[['','Todas as sócias'],...socias().filter(x=>x.nome!==me).map(x=>[x.id,x.nome])]},{k:'texto',l:'Recado',t:'textarea',req:1}],{},o=>o.texto?put('recados',uid(),{texto:o.texto,para:o.para||'',por:me||'',em:new Date().toISOString(),fixado:false}):false);
+    case 'novo-recado':{const eu=linkedSocia();const dest=socias().filter(x=>x!==eu&&(x.email||'').trim());
+      return form('Novo recado',[{k:'para',l:'Para',t:'select',o:[['','Todas as sócias'],...(eu?dest.map(x=>[x.id,'Só para '+x.nome]):[])]},{k:'texto',l:'Recado',t:'textarea',req:1}],{},o=>{if(!o.texto)return false;const em=new Date().toISOString();
+        if(!o.para)return put('recados',uid(),{texto:o.texto,para:'',por:me||'',em,fixado:false});
+        // recado sigiloso: guarda o e-mail de quem escreve e de quem recebe; as regras do banco só deixam essas duas lerem
+        const d=dest.find(x=>x.id===o.para);if(!eu||!d){toast('Não encontrei o e-mail cadastrado dessa sócia.');return false}
+        return put('recPriv',uid(),{texto:o.texto,de:myEmail,para:d.email.trim().toLowerCase(),paraId:d.id,por:eu.nome,em,fixado:false})})}
     case 'nova-votacao':return form('Propor votação',[{k:'titulo',l:'O que vamos decidir?',req:1,ph:'Ex.: trocar a empresa de limpeza'},{k:'desc',l:'Detalhes (opcional)',t:'textarea'}],{},o=>put('votacoes',uid(),{titulo:o.titulo,desc:o.desc,por:me||'',data:todayISO,em:new Date().toISOString(),aberta:true,votos:{}}));
     case 'nova-ata':return form('Nova ata de reunião',F.ata,{data:todayISO},o=>put('atas',uid(),Object.assign({por:me||''},o)));
     case 'nova-avulsa':{if(!subMode)return;
       return form('Reservar uma data',F.avulsa,{sala:subSala||S.subA.sala,data:todayISO,hora:'08',dur:1},async o=>{if(!o.data){toast('Escolha a data.');return false}if(o.data<todayISO){toast('Essa data já passou.');return false}if(DOW(o.data)===7){toast('Domingo não está na agenda.');return false}{const fc=fechadoEm(o.data);if(fc){toast('A casa está fechada nesse dia: '+(fc.motivo||'fechamento')+'.');return false}}if(Number(o.hora)+Math.max(1,Number(o.dur)||1)>22){toast('A agenda vai até as 22h. Diminua as horas ou comece mais cedo.');return false}
         const c=conflitoAvulsa(o);if(c){toast('Não deu: '+c+'.');return false}if(await put('avulsas',uid(),Object.assign({},o,{socia:S.subA.socia,sub:S.subA.subId,nome:S.subA.nome,dur:Math.max(1,Number(o.dur)||1)})))toast('Reserva feita. '+(donaSala(o.sala)||S.subA.socia)+' vê na agenda.');else return false})}
     case 'backup':{toast('Preparando o backup…');const cols=['config','contas','reservas','fornecedores','chamados','prazos','checklist','cotas','compras','itensCompra','inscricoes','delegacoes','recados','atas','avulsas','encontros','votacoes','sublocs','subAcesso','subPag','liberacoes','esperaSub','pedidosSub','pedidosSala','recSub','aceites','compIdx','manual','inventario','fechamentos','posts','fotos','impostos','impPag'];const out={};
-      try{for(const c of cols){const sn=await db.collection(c).get();out[c]={};sn.docs.forEach(d=>out[c][d.id]=d.data())}baixar(`backup-nosso-lugar-${todayISO}.json`,JSON.stringify({formato:'nosso-lugar-backup-1',gerado:new Date().toISOString(),colecoes:out},null,1))}catch(e){toast('Não consegui gerar o backup agora.')}return}
+      try{for(const c of cols){const sn=await (c==='recados'?db.collection(c).where('para','==',''):db.collection(c)).get();out[c]={};sn.docs.forEach(d=>out[c][d.id]=d.data())}baixar(`backup-nosso-lugar-${todayISO}.json`,JSON.stringify({formato:'nosso-lugar-backup-1',gerado:new Date().toISOString(),colecoes:out},null,1))}catch(e){toast('Não consegui gerar o backup agora.')}return}
     case 'csv-caixa':{const ano=d.ano||mes.slice(0,4);const rows=caixaAno(ano);const n=v=>String((Number(v)||0).toFixed(2)).replace('.',',');
       baixar(`caixa-${ano}.csv`,'\ufeffMês;Cotas;Nós entre Linhas;Contas pagas;Saldo do mês;Acumulado\n'+rows.map(r=>[MESES[Number(r.k.slice(5))-1],n(r.cot),n(r.nel),n(r.sai),n(r.saldo),n(r.acum)].join(';')).join('\n'),'text/csv;charset=utf-8');return}
     case 'nel-rep':{const ant=S.insc.filter(x=>x.mes===addMes(mes,-1)),ja=new Set(S.insc.filter(x=>x.mes===mes).map(x=>(x.nome||'').toLowerCase()));const nv=ant.filter(x=>!ja.has((x.nome||'').toLowerCase()));if(!nv.length){toast(ant.length?'Todos já estão inscritos neste mês.':'Ninguém inscrito no mês anterior.');return}for(const x of nv)await put('inscricoes',uid(),{mes,nome:x.nome,contato:x.contato||'',valor:Number(x.valor)||50,pago:false,obs:''});toast(nv.length+' inscriç'+(nv.length>1?'ões copiadas':'ão copiada')+'.');return}
@@ -1476,6 +1483,26 @@ function start(){
   unsubs.push(db.doc('config/geral').onSnapshot(s=>{const had=!!S.cfg;S.cfg=s.exists?s.data():null;if(S.cfg&&!had)startData();if(!s.metadata.fromCache){S.loaded=true;S.offline=false;clearTimeout(loadTimer)}render()},err=>{clearTimeout(loadTimer);S.loaded=false;if(err&&err.code==='permission-denied'){$('#view').innerHTML='<div class="card" style="max-width:640px"><h2>Sem acesso</h2><p class="lead">Seu e-mail ainda não está cadastrado no sistema. Peça à administradora para colocar o seu e-mail no seu cadastro, em Ajustes.</p>'+(subErr?'<p class="soft">Aviso técnico: as regras do Firebase ainda não liberam o acesso de sublocatárias ('+esc(subErr)+'). A administradora precisa colar as regras novas.</p>':'')+'<button data-act="sair">Sair</button></div>'}else{S.offline=true;render()}}));
 }
 let dataUnsubs=[];
+// Uma vez só, na tela da administradora: leva os recados antigos "só para uma sócia" da coleção recados (que todas leem)
+// para recPriv (só remetente e destinatária leem), e marca para:'' nos recados gerais antigos que não tinham o campo.
+// Depois que as regras novas estão no Firebase, a leitura completa é recusada e isto não faz nada.
+async function migraRecados(){
+  if(!(fbUser&&S.cfg&&S.cfg.adminUid===fbUser.uid))return;
+  let snap;try{snap=await db.collection('recados').get()}catch(e){return}
+  const mail=x=>((x&&x.email)||'').trim().toLowerCase();let n=0,f=0;
+  for(const d of snap.docs){const x=d.data();
+    try{
+      if(x.para==null){await d.ref.update({para:''});continue}
+      if(!x.para)continue;
+      const de=socias().find(s=>s.nome===x.por),pa=socias().find(s=>s.id===x.para);
+      if(!mail(de)||!mail(pa)){f++;continue}
+      await db.collection('recPriv').doc(d.id).set({texto:x.texto||'',de:mail(de),para:mail(pa),paraId:pa.id,por:x.por||'',em:x.em||'',fixado:!!x.fixado});
+      await d.ref.delete();n++;
+    }catch(e){f++}
+  }
+  if(n)toast(n+(n>1?' recados sigilosos foram protegidos.':' recado sigiloso foi protegido.'));
+  if(f)toast(f+' recado(s) "só para uma sócia" não puderam ser protegidos: confira se todas as sócias têm e-mail em Ajustes.');
+}
 function startData(){
   dataUnsubs.forEach(u=>u());dataUnsubs=[];const unsubs=dataUnsubs;
   const sub=(col,key)=>unsubs.push(db.collection(col).onSnapshot(s=>{S[key]=toArr(s);render()},()=>{}));
@@ -1490,7 +1517,10 @@ function startData(){
   unsubs.push(db.collection('impPag').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.impPag=o;render()},()=>{}));
   unsubs.push(db.collection('compIdx').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.compIdx=o;render()},()=>{}));
   unsubs.push(db.collection('fotos').onSnapshot(s=>{const o={};s.docs.forEach(d=>{const v=d.data();if(v&&v.img)o[d.id]=v.img});S.fotos=o;render()},()=>{}));
-  sub('posts','posts');sub('recados','recados');sub('atas','atas');sub('avulsas','avulsas');sub('votacoes','votacoes');
+  sub('posts','posts');unsubs.push(db.collection('recados').where('para','==','').onSnapshot(s=>{S.recados=toArr(s);render()},()=>{}));
+  // recados sigilosos: duas consultas, os que eu escrevi e os que recebi; o banco não entrega os das outras
+  {const pv={de:[],para:[]};for(const k of ['de','para'])unsubs.push(db.collection('recPriv').where(k,'==',myEmail).onSnapshot(s=>{pv[k]=toArr(s);const m=new Map();pv.de.concat(pv.para).forEach(x=>m.set(x.id,x));S.recPriv=[...m.values()];render()},()=>{}))}
+  migraRecados();sub('atas','atas');sub('avulsas','avulsas');sub('votacoes','votacoes');
   unsubs.push(db.collection('encontros').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.encontros=o;render()},()=>{}));
   unsubs.push(db.collection('cotas').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.cotAll=o;render()},()=>{}));
   sub('contas','contas');sub('reservas','reservas');sub('fornecedores','forn');sub('chamados','cham');sub('prazos','prazos');sub('inscricoes','insc');sub('itensCompra','itens');
