@@ -45,9 +45,11 @@ service cloud.firestore {
       allow delete: if isSub() && resource.data.sub == mySub();
     }
     match /recSub/{id} { allow read: if isSub() && resource.data.para in ['todas', mySub()]; }
+    // A sublocatária só libera horário fixo dela: a reserva daquela sala, dia e hora precisa ser dela.
     match /liberacoes/{id} {
       allow read: if isSub();
-      allow create: if isSub() && request.resource.data.sub == mySub();
+      allow create: if isSub() && request.resource.data.sub == mySub() && request.resource.data.dia is int
+        && get(/databases/$(database)/documents/reservas/$(request.resource.data.sala + '_' + string(request.resource.data.dia) + '_' + request.resource.data.hora)).data.sub == mySub();
       allow delete: if isSub() && resource.data.sub == mySub();
     }
     match /esperaSub/{id} {
