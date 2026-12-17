@@ -952,7 +952,11 @@ function finPac(id){const cur=id?pacDe(id):null;
   form(cur?'Editar paciente':'Novo paciente',FF.pac,cur||{cobranca:'sessao'},async o=>{if(o.cpf&&!cpfOk(o.cpf)){toast('Esse CPF não parece válido. Confira os números.');return false}
     if(o.pagCpf&&!cpfOk(o.pagCpf)){toast('O CPF de quem paga não parece válido.');return false}o.pagCpf=o.pagCpf?fmtCPF(o.pagCpf):'';if(o.cobranca==='pacote'&&!(o.pacN>0&&o.pacValor>0)){toast('Para pacote, informe o valor e quantas sessões.');return false}if(o.cobranca==='mensal'&&!o.pacValor){toast('Informe o valor da mensalidade.');return false}
     o.cpf=o.cpf?fmtCPF(o.cpf):'';o.uf=(o.uf||'').toUpperCase().slice(0,2);o.email=(o.email||'').toLowerCase();
-    return finPut('pacientes',cur?cur.id:uid(),Object.assign({},cur?stripId(cur):{criado:new Date().toISOString()},o))},
+    const v0=cur?valorSessao(cur):0,ok=await finPut('pacientes',cur?cur.id:uid(),Object.assign({},cur?stripId(cur):{criado:new Date().toISOString()},o));
+    // valor mudou: as sessões de hoje em diante que estavam com o valor antigo (ou sem valor) passam para o novo
+    if(ok&&cur){const v1=valorSessao(Object.assign({},cur,o));if(v1!==v0){const l=FN.ses.filter(x=>x.pac===cur.id&&x.data>=todayISO&&x.st!=='fn'&&(!Number(x.valor)||Number(x.valor)===v0));
+      for(const x of l)await finPut('sessoes',x.id,Object.assign(stripId(x),{valor:v1}));if(l.length)toast(`Valor atualizado também em ${l.length} sess${l.length>1?'ões futuras':'ão futura'}.`)}}
+    return ok},
     cur?async()=>{if(FN.lan.some(l=>l.pac===cur.id)||FN.ses.some(s=>s.pac===cur.id)){toast('Esse paciente tem sessões ou lançamentos. Para tirá-lo da lista, desmarque "Em atendimento".');return}await finDel('pacientes',cur.id)}:null)}
 const diaDoMes=()=>mes===todayISO.slice(0,7)?todayISO:mes+'-01';
 function finLan(tipo,id,pre){const cur=id?FN.lan.find(l=>l.id===id):null;tipo=cur?cur.tipo:tipo;const ent=tipo==='entrada';
@@ -1032,8 +1036,9 @@ function vFin(){const dona=finDona();
   if(FN.erro&&!FN.ok)return top+'<div class="banner">Ainda não consigo abrir seus dados. A administradora precisa publicar as regras novas do Firebase.</div>';
   if(!FN.ok)return top+'<p class="soft">Carregando…</p>';
   finAutoFixas();
+  FN.ses.forEach(x=>{if(!Number(x.valor)){const v=valorSessao(pacDe(x.pac));if(v)x.valor=v}});
   const r=finMes(mes),cob=finCob(mes),aRec=cob.reduce((t,x)=>t+x.falta,0),tabs=[['agenda','Agenda'],['ses','Sessões'],['lanc','Entradas e saídas'],['pac','Pacientes'],['cont','Para a contabilidade'],['fluxo','Fluxo de caixa'],['ano','Ano']];
-  const stats=`<div class="stats finst"><div class="card"><span class="soft">Entradas em ${MESES[Number(mes.slice(5))-1]}</span><div class="big" style="color:var(--ok)">${brl(r.te)}</div></div><div class="card"><span class="soft">Saídas</span><div class="big" style="color:var(--bad)">${brl(r.ts)}</div></div><div class="card"><span class="soft">Saldo do mês</span><div class="big">${brl(r.te-r.ts)}</div></div><div class="card"><span class="soft">A receber</span><div class="big" style="color:var(--warn)">${brl(aRec)}</div></div></div>`;
+  const stats=`<div class="stats finst"><div class="card"><span class="soft">Entradas em ${MESES[Number(mes.slice(5))-1]}</span><div class="big" style="color:var(--ok)">${brl(r.te)}</div></div><div class="card"><span class="soft">Saídas</span><div class="big" style="color:var(--bad)">${brl(r.ts)}</div></div><div class="card"><span class="soft">Saldo do mês</span><div class="big">${brl(r.te-r.ts)}</div></div><div class="card"><span class="soft">A receber em ${MESES[Number(mes.slice(5))-1]}</span><div class="big" style="color:var(--warn)">${brl(aRec)}</div></div></div>`;
   const tb=`<div class="tabs2 noprint">${tabs.map(([k,n])=>`<button data-ftab="${k}" class="${finTab===k?'on':''}">${n}</button>`).join('')}</div>`;
   let body='';
   if(finTab==='agenda')body=finAgendaHTML();
