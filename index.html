@@ -754,7 +754,8 @@ document.addEventListener('click',async e=>{
 
   const b=e.target.closest('button,input[type=checkbox]');if(!b||b.closest('dialog'))return;
   const d=b.dataset;
-  if(d.mes){mes=addMes(mes,Number(d.mes));subChk();render();return}
+  if(d.mes){mes=addMes(mes,Number(d.mes));if(!subMode)subChk();render();return}
+  if(d.subtab&&subMode){subTab=d.subtab;render();scrollTo(0,0);return}
   if(d.chk!==undefined&&b.type==='checkbox'){
     const ref=db&&db.doc('checklist/'+mes);const id=d.chk;
     const cur=JSON.parse(JSON.stringify((S.chk&&S.chk.feitos)||{}));
@@ -898,10 +899,10 @@ addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 /* ---------- minhas finanças (área pessoal de cada sócia; piloto) ---------- */
 // Só a própria sócia lê e grava estes dados: ficam em fin/{uid do login}/... e as regras do Firebase
 // barram qualquer outra pessoa. Não entram no backup geral.
-const FIN_PILOTO=[/^karolayne/i];
+const FIN_PILOTO=[/^karolayne/i],FIN_PILOTO_SUB=[/^eduarda/i];
 // No piloto, a área vale para o login da Karolayne. Ela é a administradora, então o login da administradora também conta
 // (o cadastro de sócia ligado a esse e-mail pode ser outro). Os dados ficam presos ao login, não ao "Ver como".
-const finDona=()=>{if(!fbUser)return null;if(isAdmin)return {nome:'admin'};const s=linkedSocia();return s&&FIN_PILOTO.some(r=>r.test(s.nome||''))?s:null};
+const finDona=()=>{if(!fbUser)return null;if(subMode){const a=S.subA||{};return FIN_PILOTO_SUB.some(r=>r.test(a.nome||''))?{nome:a.nome,sub:true}:null}if(isAdmin)return {nome:'admin'};const s=linkedSocia();return s&&FIN_PILOTO.some(r=>r.test(s.nome||''))?s:null};
 const FIN_FORMAS=['Pix','Transferência','Dinheiro','Cartão','Boleto','Outra'];
 const FIN_CATS=['Cota e aluguel da clínica','Supervisão','Análise pessoal','Cursos, livros e eventos','CRP (anuidade)','INSS','ISS','Carnê-Leão (imposto)','Impostos','Contador','Sistemas (PsicoManager, e-mail)','Material e escritório','Retirada (seu salário)','Outros'];
 // categorias que normalmente entram no livro-caixa do Carnê-Leão; cada saída pode mudar isso
@@ -1038,7 +1039,7 @@ function finRecibo(pacId){const p=pacDe(pacId)||{},pf=FN.perfil||{},pj=pf.tipo==
   <p>${esc(pf.cidade||'Florianópolis')}, ${esc(d)}.</p>
   <div class="ass">${pj?`<b>${esc(pf.razao||pf.nome)}</b><br><span class="s">CNPJ ${esc(fmtCNPJ(pf.cnpj))}</span><br><span class="s">Responsável: ${esc(pf.nome)}</span>`:`<b>${esc(pf.nome)}</b>${pf.cpf?`<br><span class="s">CPF ${esc(fmtCPF(pf.cpf))}</span>`:''}${pf.cnpjPf?`<br><span class="s">CNPJ ${esc(fmtCNPJ(pf.cnpjPf))}</span>`:''}`}${pf.registro?`<br><span class="s">${esc(pf.registro)}</span>`:''}${pf.endereco?`<br><span class="s">${esc(pf.endereco)}</span>`:''}</div>
   <p style="text-align:center;margin-top:40px"><button onclick="print()">Imprimir ou salvar PDF</button></p></body></html>`);w.document.close()}
-function finPerfil(){form('Seus dados para os recibos',FF.perfil,Object.assign({nome:(linkedSocia()||{}).nome||''},FN.perfil),async o=>{if(o.cpf&&!cpfOk(o.cpf)){toast('Esse CPF não parece válido.');return false}
+function finPerfil(){form('Seus dados para os recibos',FF.perfil,Object.assign({nome:subMode?(S.subA||{}).nome||'':(linkedSocia()||{}).nome||''},FN.perfil),async o=>{if(o.cpf&&!cpfOk(o.cpf)){toast('Esse CPF não parece válido.');return false}
   for(const k of ['cnpjPf','cnpj'])if(o[k]&&!cnpjOk(o[k])){toast('Esse CNPJ não parece válido. Confira os números.');return false}
   if(o.tipo==='pj'&&(!o.cnpj||!o.razao)){toast('Para emitir como empresa, preencha a razão social e o CNPJ.');return false}
   o.cpf=o.cpf?fmtCPF(o.cpf):'';o.cnpjPf=o.cnpjPf?fmtCNPJ(o.cnpjPf):'';o.cnpj=o.cnpj?fmtCNPJ(o.cnpj):'';return finPut('perfil','dados',o)})}
@@ -1046,7 +1047,7 @@ function vFin(){const dona=finDona();
   if(!dona)return `<h2>Minhas finanças</h2><p class="lead">Esta área está em teste e ainda não foi liberada para você.</p>`;
   finStart();
   const top=`<div class="row sp" style="margin-bottom:6px"><h2>Minhas finanças</h2><div class="row noprint">${mnav()}<button data-fact="sai">Nova saída</button><button class="pri" data-fact="ent">Nova entrada</button></div></div>
-  <p class="lead">Suas sessões, entradas, saídas e o cadastro dos seus pacientes para a emissão das notas. <b>Só você vê esta página</b>: os dados ficam presos ao seu login, e nenhuma outra sócia tem acesso a eles.</p>`;
+  <p class="lead">Suas sessões, entradas, saídas e o cadastro dos seus pacientes para a emissão das notas. <b>Só você vê esta página</b>: os dados ficam presos ao seu login, e ${subMode?'ninguém mais, nem as sócias da casa,':'nenhuma outra sócia'} tem acesso a eles.</p>`;
   if(FN.erro&&!FN.ok)return top+'<div class="banner">Ainda não consigo abrir seus dados. A administradora precisa publicar as regras novas do Firebase.</div>';
   if(!FN.ok)return top+'<p class="soft">Carregando…</p>';
   finAutoFixas();
@@ -1296,24 +1297,26 @@ function conflitoSala(sala,data,h0,h1){if(DOW(data)===7)return 'domingo não est
   return ''}
 // horas da agenda da casa que a sessão ocupa, tirando as que já são horário fixo da própria sócia
 const horasLivresMinhas=(sala,data,h0,h1)=>{const l=[];for(let h=h0;h<h1;h++){const fx=S.reservas.find(r=>r.sala===sala&&r.dia===DOW(data)&&r.hora===pad(h)&&r.socia===me&&!r.sub);if(!fx)l.push(h)}return l};
+// salas para o agendamento: as da sócia na casa, ou as que a sublocatária subloca (ela já tem esses horários, então não se reserva nada)
+const salasAg=()=>subMode?(S.subA.salas&&S.subA.salas.length?S.subA.salas:[{id:S.subA.sala,nome:S.subA.salaNome||'Sala'}]):(cfg().salas||[]);
 function finAgendar(pacId,dataP,iniP){if(!FN.pac.length){toast('Cadastre primeiro o paciente, na aba Pacientes.');return}
   const p0=pacDe(pacId)||{},ini0=hm(p0.hora);
   form('Agendar sessão',[{k:'pac',l:'Paciente',t:'select',get o(){return pacOpts()}},{k:'data',l:'Data',t:'date',req:1},{k:'ini',l:'Começa às',t:'time',req:1},{k:'fim',l:'Termina às (vazio = 50 minutos depois)',t:'time'},
     {k:'rec',l:'Esse evento é recorrente?',t:'select',o:[['nao','Não'],['sem','Sim, toda semana'],['quinz','Sim, a cada 15 dias']]},{k:'vezes',l:'Se recorrente: quantas sessões criar',t:'number',d:10},
-    {k:'modo',l:'Como vai acontecer?',t:'select',o:[['presencial','Presencial'],['online','Online']]},{k:'sala',l:'Qual a sala? (só presencial)',t:'select',get o(){return [['','— escolha —'],...(cfg().salas||[]).map(x=>[x.id,x.nome])]}}],
-    {pac:pacId||'',data:dataP||diaDoMes(),ini:iniP||(ini0!=null?fmtHm(ini0):''),rec:'nao',vezes:10,modo:'presencial',sala:((cfg().salas||[]).find(x=>x.resp===me)||{}).id||''},
+    {k:'modo',l:'Como vai acontecer?',t:'select',o:[['presencial','Presencial'],['online','Online']]},{k:'sala',l:'Qual a sala? (só presencial)',t:'select',get o(){return [['','— escolha —'],...salasAg().map(x=>[x.id,x.nome])]}}],
+    {pac:pacId||'',data:dataP||diaDoMes(),ini:iniP||(ini0!=null?fmtHm(ini0):''),rec:'nao',vezes:10,modo:'presencial',sala:subMode?(salasAg()[0]||{}).id||'':(salasAg().find(x=>x.resp===me)||{}).id||''},
     async o=>{const p=pacDe(o.pac);if(!p){toast('Escolha o paciente.');return false}const a=hm(o.ini);if(a==null){toast('Informe o horário.');return false}
       let b=hm(o.fim);if(b==null)b=a+50;if(b<=a){toast('O fim precisa ser depois do início.');return false}
       const n=o.rec==='nao'?1:Math.min(Math.max(Math.round(o.vezes)||10,1),52),passo=o.rec==='quinz'?14:7,datas=[];for(let i=0;i<n;i++)datas.push(addDias(o.data,i*passo));
       const pres=o.modo==='presencial';if(pres&&!o.sala){toast('Escolha a sala.');return false}
       const h0=Math.floor(a/60),h1=Math.ceil(b/60);
-      if(pres){const ruins=datas.map(d=>[d,conflitoSala(o.sala,d,h0,h1)]).filter(x=>x[1]);
+      if(pres&&!subMode){const ruins=datas.map(d=>[d,conflitoSala(o.sala,d,h0,h1)]).filter(x=>x[1]);
         if(ruins.length){toast('Não deu para reservar a sala: '+ruins.slice(0,3).map(([d,m])=>fmtD(d)+': '+m).join('; ')+(ruins.length>3?` e mais ${ruins.length-3}`:'')+'. Mude o horário, a sala ou faça online.');return false}}
-      const serie=n>1?uid():'',salaN=((cfg().salas||[]).find(x=>x.id===o.sala)||{}).nome||'';let c=0;
-      for(const d of datas){let avId='';const hs=pres?horasLivresMinhas(o.sala,d,h0,h1):[];
+      const serie=n>1?uid():'',salaN=(salasAg().find(x=>x.id===o.sala)||{}).nome||'';let c=0;
+      for(const d of datas){let avId='';const hs=pres&&!subMode?horasLivresMinhas(o.sala,d,h0,h1):[];
         if(pres&&hs.length){avId=uid();if(!await put('avulsas',avId,{sala:o.sala,data:d,hora:pad(hs[0]),dur:hs[hs.length-1]-hs[0]+1,socia:me,obs:'',em:new Date().toISOString()}))return false}
         if(await finPut('sessoes',d+'_'+p.id+'_'+uid().slice(0,4),{pac:p.id,data:d,valor:valorSessao(p),st:'ok',obs:'',hora:fmtHm(a),fim:fmtHm(b),modo:o.modo,sala:pres?o.sala:'',salaNome:pres?salaN:'',avId,serie}))c++}
-      toast(`${c} sess${c>1?'ões agendadas':'ão agendada'}${pres?' e sala reservada':''}.`)})}
+      toast(`${c} sess${c>1?'ões agendadas':'ão agendada'}${pres&&!subMode?' e sala reservada':''}.`)})}
 /* agenda semanal das sessões (só da sócia; as reservas de sala aparecem para as outras só com o nome dela) */
 let agSem='';
 const AG_INI=7,AG_FIM=22,AG_PX=44;
@@ -1388,7 +1391,17 @@ function subAgenda(x){if(!S.allRes)return '<section class="card"><h3>Horários d
   <div class="scroll"><table class="agenda"><thead><tr><th></th>${DIAS.map(d=>`<th>${d}</th>`).join('')}</tr></thead><tbody>
   ${HORAS.map(h=>`<tr><td class="h">${h}h</td>${DIAS.map((d,i)=>{const k=(i+1)+'_'+h,r=mapa[k],p=ped[k];return r?(r.sub===x.id?`<td><button class="slot taken mine" style="background:var(--terra)" disabled>seu</button></td>`:(()=>{const e=S.espera.find(z=>z.sala===subSala&&z.dia===i+1&&z.hora===h);return e?`<td><button class="slot taken" style="background:var(--terrabg);color:var(--terra)" data-espdel="${esc(e.id)}" title="Toque para sair da lista de espera">na espera</button></td>`:`<td><button class="slot taken" style="background:var(--line);color:var(--soft)" data-espera="${k}" title="Toque para entrar na lista de espera">ocupado</button></td>`})()):p?`<td><button class="slot" style="border-style:solid;border-color:var(--terra);color:var(--terra)" data-pedcancel="${esc(p.id)}">pedido</button></td>`:(S.espera.some(z=>z.sala===subSala&&z.dia===i+1&&z.hora===h)?`<td><button class="slot" style="border-style:solid;border-color:var(--ok);color:var(--ok);font-weight:600" data-pedir="${k}">vagou! pedir</button></td>`:`<td><button class="slot" data-pedir="${k}" aria-label="${d} ${h}h livre">livre</button></td>`)}).join('')}</tr>`).join('')}
   </tbody></table></div></section>`}
-function renderSub(){const a=S.subA,x=S.sublocs[0];me=a.nome||'';isAdmin=false;
+let subTab='casa';
+// sublocatária no piloto de Minhas finanças: duas abas no topo; os dados financeiros ficam presos ao login dela
+function renderSub(){renderSub0();if(!finDona()||!S.sublocs[0])return;finStart();
+  const t=`<div class="tabs2 noprint" style="margin-bottom:18px"><button data-subtab="casa" class="${subTab==='casa'?'on':''}">Meu espaço na casa</button><button data-subtab="fin" class="${subTab==='fin'?'on':''}">Minhas finanças</button></div>`;
+  if(subTab==='fin'){finSubLoc();$('#view').innerHTML=t+vFin();enfeitar()}else $('#view').insertAdjacentHTML('afterbegin',t)}
+// a sublocação do mês entra sozinha como saída "a pagar" (e o valor acompanha as horas enquanto não for paga)
+function finSubLoc(){const x=S.sublocs[0];if(!x||!FN.lanOk)return;const id='sb_'+mes,v=Math.round(subEsperado(x,mes)*100)/100,cur=FN.lan.find(l=>l.id===id);
+  if(cur){if(cur.pago===false&&!cur.removido&&Number(cur.valor)!==v&&!FN.pend.has(id+v)){FN.pend.add(id+v);finPut('lancamentos',id,Object.assign(stripId(cur),{valor:v}))}return}
+  if(!v||FN.pend.has(id))return;FN.pend.add(id);const sl=(S.subA||{}).salaNome||'sala';
+  finPut('lancamentos',id,{tipo:'saida',sub:true,data:mes+'-10',desc:'Sublocação da '+sl,cat:FIN_CATS[0],valor:v,forma:'Pix',ded:'',pago:false,criado:new Date().toISOString()})}
+function renderSub0(){const a=S.subA,x=S.sublocs[0];me=a.nome||'';isAdmin=false;
   document.querySelectorAll('.nl,.grpw').forEach(e=>e.hidden=true);document.body.classList.add('semmais');
   $('#mebox').innerHTML=`<b style="color:var(--ink)">${esc(me)}</b><button class="lnk" data-act="sair">Sair</button>`;
   if(!x){$('#view').innerHTML='<p class="soft">Carregando…</p>';return}
