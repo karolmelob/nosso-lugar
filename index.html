@@ -948,7 +948,7 @@ const FF={
   pac:[{k:'nome',l:'Nome completo',req:1},{k:'social',l:'Nome social (opcional)'},{k:'cpf',l:'CPF',ph:'000.000.000-00'},{k:'email',l:'E-mail',t:'email'},{k:'tel',l:'Telefone (opcional)'},{k:'cep',l:'CEP',ph:'00000-000'},{k:'endereco',l:'Rua e número',ph:'Ex.: Rua das Flores, 120'},{k:'complemento',l:'Complemento',ph:'Ex.: apto 302'},{k:'bairro',l:'Bairro'},{k:'cidade',l:'Cidade'},{k:'uf',l:'Estado (UF)',ph:'Ex.: SC'},{k:'cobranca',l:'Como cobra',t:'select',o:[['sessao','Por sessão'],['pacote','Pacote de sessões'],['mensal','Valor fixo por mês']]},{k:'valor',l:'Valor da sessão (R$)',t:'number'},{k:'pacValor',l:'Pacote ou mensalidade: valor (R$)',t:'number'},{k:'pacN',l:'Pacote: quantas sessões',t:'number'},{k:'venc',l:'Dia de vencimento do pagamento (opcional)',t:'number'},{k:'pagCpf',l:'CPF de quem paga, se for outra pessoa (ex.: responsável)',ph:'000.000.000-00'},{k:'dia',l:'Dia fixo da sessão',t:'select',o:[['','Sem dia fixo'],['1','Segunda'],['2','Terça'],['3','Quarta'],['4','Quinta'],['5','Sexta'],['6','Sábado']]},{k:'hora',l:'Horário (opcional)',ph:'Ex.: 14h'},{k:'obs',l:'Observação para a nota (opcional)',t:'textarea',ph:'Ex.: nota em nome da mãe, Maria, CPF ...'},{k:'ativo',l:'Em atendimento',t:'checkbox',d:true}],
   ent:[{k:'data',l:'Data',t:'date',req:1},{k:'pac',l:'Paciente',t:'select',get o(){return [['','— sem paciente —'],...pacOpts()]}},{k:'sessoes',l:'Quantas sessões (opcional)',t:'number'},{k:'valor',l:'Valor recebido (R$)',t:'number'},{k:'forma',l:'Forma de pagamento',t:'select',o:FIN_FORMAS},{k:'desc',l:'Descrição (opcional)',ph:'Ex.: sessões de março'}],
   sai:[{k:'data',l:'Data',t:'date',req:1},{k:'desc',l:'Descrição',req:1,ph:'Ex.: supervisão com ...'},{k:'cat',l:'Categoria',t:'select',o:FIN_CATS},{k:'valor',l:'Valor (R$)',t:'number'},{k:'forma',l:'Forma de pagamento',t:'select',o:FIN_FORMAS},{k:'pago',l:'Já está paga',t:'checkbox',d:true},{k:'ded',l:'No livro-caixa do Carnê-Leão',t:'select',o:FIN_DEDO}],
-  ses:[{k:'pac',l:'Paciente',t:'select',get o(){return pacOpts()}},{k:'data',l:'Data',t:'date',req:1},{k:'valor',l:'Valor (R$; vazio usa o valor da sessão do paciente)',t:'number'},{k:'st',l:'Situação',t:'select',o:Object.entries(FIN_ST)},{k:'obs',l:'Observação (opcional)'}],
+  ses:[{k:'pac',l:'Paciente',t:'select',get o(){return pacOpts()}},{k:'data',l:'Data',t:'date',req:1},{k:'hora',l:'Começa às (opcional)',t:'time'},{k:'fim',l:'Termina às (opcional)',t:'time'},{k:'valor',l:'Valor (R$; vazio usa o valor da sessão do paciente)',t:'number'},{k:'st',l:'Situação',t:'select',o:Object.entries(FIN_ST)},{k:'obs',l:'Observação (opcional)'}],
   fix:[{k:'desc',l:'Despesa',req:1,ph:'Ex.: supervisão mensal'},{k:'cat',l:'Categoria',t:'select',o:FIN_CATS},{k:'valor',l:'Valor (R$)',t:'number'},{k:'dia',l:'Dia do mês',t:'number',d:10},{k:'forma',l:'Forma de pagamento',t:'select',o:FIN_FORMAS},{k:'ded',l:'No livro-caixa do Carnê-Leão',t:'select',o:FIN_DEDO},{k:'desde',l:'Começa em',t:'month'},{k:'ate',l:'Último mês (deixe vazio se não tem fim)',t:'month'}],
   perfil:[{k:'tipo',l:'Você emite o recibo como',t:'select',o:[['pf','Pessoa física (CPF)'],['pj','Empresa (CNPJ)']]},{k:'nome',l:'Seu nome completo',req:1},{k:'cpf',l:'Seu CPF',ph:'000.000.000-00'},{k:'cnpjPf',l:'CNPJ de pessoa física, o "CNPJ técnico" (se você já tiver)',ph:'00.000.000/0000-00'},{k:'razao',l:'Empresa: razão social',ph:'Só se você atende pela empresa'},{k:'cnpj',l:'Empresa: CNPJ',ph:'00.000.000/0000-00'},{k:'registro',l:'Registro profissional (opcional)',ph:'Ex.: CRP 12/00000'},{k:'endereco',l:'Endereço do consultório',ph:'Rua, número, bairro'},{k:'cidade',l:'Cidade',d:'Florianópolis'},{k:'servico',l:'Tipo de atendimento no recibo',d:'psicanálise'},{k:'ocup',l:'Receita Saúde: sua ocupação',t:'select',o:[['255','Psicólogo(a)'],['225','Médico(a)'],['226','Odontólogo(a)'],['230','Fonoaudiólogo(a)'],['231','Fisioterapeuta'],['232','Terapeuta ocupacional']]}]
 };
@@ -969,10 +969,15 @@ function finLan(tipo,id,pre){const cur=id?FN.lan.find(l=>l.id===id):null;tipo=cu
     if(!o.valor){toast('Informe o valor.');return false}
     return finPut('lancamentos',cur?cur.id:uid(),Object.assign({},cur?stripId(cur):{criado:new Date().toISOString()},o,{tipo}))},
     // despesa fixa apagada vira "removida" para não ser lançada de novo no mesmo mês
-    cur?()=>cur.id.startsWith('fx_')?finPut('lancamentos',cur.id,{tipo:'saida',data:cur.data,removido:true}):finDel('lancamentos',cur.id):null)}
+    cur?()=>/^(fx|sb)_/.test(cur.id)?finPut('lancamentos',cur.id,{tipo:'saida',data:cur.data,removido:true}):finDel('lancamentos',cur.id):null)}
 function finSes(id,pac){const cur=id?FN.ses.find(s=>s.id===id):null;if(!cur&&!FN.pac.length){toast('Cadastre primeiro o paciente, na aba Pacientes.');return}
   form(cur?'Editar sessão':'Nova sessão',FF.ses,cur||{pac:pac||'',data:diaDoMes(),st:'ok'},async o=>{if(!o.pac){toast('Escolha o paciente.');return false}
     if(!o.valor)o.valor=valorSessao(pacDe(o.pac));
+    // sessão com sala reservada: mudou data ou horário, a reserva da sala muda junto (ou avisa se a sala estiver ocupada)
+    if(cur&&cur.avId&&(o.data!==cur.data||o.hora!==cur.hora||o.fim!==cur.fim)){const a=hm(o.hora);if(a==null){toast('Informe o horário: a sala está reservada para esta sessão.');return false}let b=hm(o.fim);if(b==null||b<=a)b=a+50;o.fim=fmtHm(b);
+      const h0=Math.floor(a/60),h1=Math.ceil(b/60),m=conflitoSala(cur.sala,o.data,h0,h1,cur.avId);if(m){toast('Não deu para mudar a sala: '+m+'. Mude o horário ou apague e agende online.');return false}
+      const hs=horasLivresMinhas(cur.sala,o.data,h0,h1);await del('avulsas',cur.avId);o.avId='';
+      if(hs.length){o.avId=uid();await put('avulsas',o.avId,{sala:cur.sala,data:o.data,hora:pad(hs[0]),dur:hs[hs.length-1]-hs[0]+1,socia:me,obs:'',em:new Date().toISOString()})}}
     return finPut('sessoes',cur?cur.id:o.data+'_'+o.pac+'_'+uid().slice(0,4),Object.assign({},cur?stripId(cur):{},o))},cur?async()=>{if(cur.avId)await del('avulsas',cur.avId);await finDel('sessoes',cur.id);if(cur.avId)toast('Sessão apagada e sala liberada.')}:null)}
 async function finGerar(){const [y,m]=mes.split('-').map(Number),n=new Date(y,m,0).getDate();let c=0,pulou=0;
   for(const p of FN.pac.filter(p=>p.ativo!==false&&p.dia)){if(FN.ses.some(s=>s.pac===p.id&&(s.data||'').startsWith(mes))){pulou++;continue}
@@ -982,7 +987,7 @@ async function finGerar(){const [y,m]=mes.split('-').map(Number),n=new Date(y,m,
 function finFix(id){const cur=id?FN.fix.find(f=>f.id===id):null;
   form(cur?'Editar despesa fixa':'Nova despesa fixa',FF.fix,cur||{desde:todayISO.slice(0,7),forma:'Pix',cat:FIN_CATS[0]},async o=>{if(!o.valor){toast('Informe o valor.');return false}o.dia=Math.min(Math.max(Math.round(o.dia)||10,1),31);
     const fid=cur?cur.id:uid();if(!await finPut('fixas',fid,o))return false;await finFixGerar(Object.assign({id:fid},o))},cur?async()=>{await finFixGerar(Object.assign({},cur,{apagada:true}));return finDel('fixas',cur.id)}:null)}
-const fixLanc=(f,m)=>{const [y,mm]=m.split('-').map(Number),ult=new Date(y,mm,0).getDate();return {tipo:'saida',fixa:f.id,data:`${m}-${pad(Math.min(Number(f.dia)||10,ult))}`,desc:f.desc,cat:f.cat||'Outros',valor:Number(f.valor)||0,forma:f.forma||'',ded:f.ded||'',pago:false,criado:new Date().toISOString()}};
+const fixLanc=(f,m)=>{const [y,mm]=m.split('-').map(Number),ult=new Date(y,mm,0).getDate();return {tipo:'saida',fixa:f.id,data:`${m}-${pad(Math.min(Number(f.dia)||10,ult))}`,desc:f.desc,cat:f.cat||'Outros',valor:Number(f.valor)||0,forma:f.forma||'',ded:f.ded||'',pago:m<todayISO.slice(0,7),criado:new Date().toISOString()}};
 // ao salvar uma despesa fixa: lança do mês atual até dezembro do ano que vem; as que ainda estão a pagar recebem o valor novo; fora do período (ou se apagar) somem
 async function finFixGerar(f){const cur=todayISO.slice(0,7),fim=(Number(cur.slice(0,4))+1)+'-12';let c=0;
   const dentro=m=>!f.apagada&&(!f.desde||m>=f.desde)&&(!f.ate||m<=f.ate);
@@ -992,7 +997,7 @@ async function finFixGerar(f){const cur=todayISO.slice(0,7),fim=(Number(cur.slic
   if(c)toast(`${c} lançamento${c>1?'s':''} de "${f.desc}" criado${c>1?'s':''}, até ${mesNome(fim)}.`)}
 // despesas fixas entram sozinhas no mês aberto, uma vez por mês
 function finAutoFixas(){if(!FN.lanOk||!FN.fixOk)return;const [y,m]=mes.split('-').map(Number),ult=new Date(y,m,0).getDate();
-  const novas=FN.fix.filter(f=>(!f.desde||mes>=f.desde)&&(!f.ate||mes<=f.ate)).map(f=>({f,id:'fx_'+mes+'_'+f.id})).filter(x=>!FN.lan.some(l=>l.id===x.id)&&!FN.pend.has(x.id));
+  const novas=FN.fix.filter(f=>(f.desde?mes>=f.desde:mes>=todayISO.slice(0,7))&&(!f.ate||mes<=f.ate)).map(f=>({f,id:'fx_'+mes+'_'+f.id})).filter(x=>!FN.lan.some(l=>l.id===x.id)&&!FN.pend.has(x.id));
   if(!novas.length)return;novas.forEach(x=>FN.pend.add(x.id));
   setTimeout(async()=>{let c=0;for(const {f,id} of novas)if(await finPut('lancamentos',id,fixLanc(f,mes)))c++;if(c)toast(`${c} despesa${c>1?'s fixas lançadas':' fixa lançada'} em ${mesNome(mes)}.`)},0)}
 function finMes(m){const l=lanVis().filter(x=>(x.data||'').startsWith(m)).sort((a,b)=>(a.data||'').localeCompare(b.data||''));
@@ -1290,10 +1295,10 @@ function finReceitaSaude(ano){const pf=FN.perfil||{};if(!cpfOk(pf.cpf)){toast('P
 const hm=t=>{const m=String(t||'').match(/^(\d{1,2})(?::(\d{2}))?/);return m?Number(m[1])*60+Number(m[2]||0):null};
 const fmtHm=n=>`${pad(Math.floor(n/60))}:${pad(n%60)}`;
 const horaTxt=t=>{const n=hm(t);return n==null?String(t||''):(n%60?`${Math.floor(n/60)}h${pad(n%60)}`:`${Math.floor(n/60)}h`)};
-function conflitoSala(sala,data,h0,h1){if(DOW(data)===7)return 'domingo não está na agenda da casa';const fc=fechadoEm(data);if(fc)return 'a casa está fechada ('+(fc.motivo||'fechamento')+')';
+function conflitoSala(sala,data,h0,h1,ign){if(DOW(data)===7)return 'domingo não está na agenda da casa';const fc=fechadoEm(data);if(fc)return 'a casa está fechada ('+(fc.motivo||'fechamento')+')';
   for(let h=h0;h<h1;h++){const hh=pad(h);const fx=S.reservas.find(r=>r.sala===sala&&r.dia===DOW(data)&&r.hora===hh&&!liberado(sala,data,hh));
     if(fx&&!(fx.socia===me&&!fx.sub))return `${hh}h é horário fixo de ${fx.sub?'uma sublocatária':fx.socia}`;
-    const av=S.avulsas.find(a=>a.sala===sala&&a.data===data&&h>=Number(a.hora)&&h<Number(a.hora)+(Number(a.dur)||1));if(av)return `${hh}h já está reservado por ${av.nome||av.socia}`}
+    const av=S.avulsas.find(a=>a.id!==ign&&a.sala===sala&&a.data===data&&h>=Number(a.hora)&&h<Number(a.hora)+(Number(a.dur)||1));if(av)return `${hh}h já está reservado por ${av.nome||av.socia}`}
   return ''}
 // horas da agenda da casa que a sessão ocupa, tirando as que já são horário fixo da própria sócia
 const horasLivresMinhas=(sala,data,h0,h1)=>{const l=[];for(let h=h0;h<h1;h++){const fx=S.reservas.find(r=>r.sala===sala&&r.dia===DOW(data)&&r.hora===pad(h)&&r.socia===me&&!r.sub);if(!fx)l.push(h)}return l};
@@ -1307,7 +1312,7 @@ function finAgendar(pacId,dataP,iniP){if(!FN.pac.length){toast('Cadastre primeir
     {pac:pacId||'',data:dataP||diaDoMes(),ini:iniP||(ini0!=null?fmtHm(ini0):''),rec:'nao',vezes:10,modo:'presencial',sala:subMode?(salasAg()[0]||{}).id||'':(salasAg().find(x=>x.resp===me)||{}).id||''},
     async o=>{const p=pacDe(o.pac);if(!p){toast('Escolha o paciente.');return false}const a=hm(o.ini);if(a==null){toast('Informe o horário.');return false}
       let b=hm(o.fim);if(b==null)b=a+50;if(b<=a){toast('O fim precisa ser depois do início.');return false}
-      const n=o.rec==='nao'?1:Math.min(Math.max(Math.round(o.vezes)||10,1),52),passo=o.rec==='quinz'?14:7,datas=[];for(let i=0;i<n;i++)datas.push(addDias(o.data,i*passo));
+      const n=o.rec==='nao'?1:Math.min(Math.max(Math.round(o.vezes)||10,1),52),passo=o.rec==='quinz'?14:7,datas=[];for(let i=0;i<n;i++)datas.push(addDias(o.data,i*passo));const pres0=o.modo==='presencial',fechados=pres0?datas.filter(d=>fechadoEm(d)):[];if(fechados.length===datas.length){toast('A casa está fechada nessa data. Escolha outro dia ou faça online.');return false}if(fechados.length)datas.splice(0,datas.length,...datas.filter(d=>!fechadoEm(d)));
       const pres=o.modo==='presencial';if(pres&&!o.sala){toast('Escolha a sala.');return false}
       const h0=Math.floor(a/60),h1=Math.ceil(b/60);
       if(pres&&!subMode){const ruins=datas.map(d=>[d,conflitoSala(o.sala,d,h0,h1)]).filter(x=>x[1]);
@@ -1316,7 +1321,7 @@ function finAgendar(pacId,dataP,iniP){if(!FN.pac.length){toast('Cadastre primeir
       for(const d of datas){let avId='';const hs=pres&&!subMode?horasLivresMinhas(o.sala,d,h0,h1):[];
         if(pres&&hs.length){avId=uid();if(!await put('avulsas',avId,{sala:o.sala,data:d,hora:pad(hs[0]),dur:hs[hs.length-1]-hs[0]+1,socia:me,obs:'',em:new Date().toISOString()}))return false}
         if(await finPut('sessoes',d+'_'+p.id+'_'+uid().slice(0,4),{pac:p.id,data:d,valor:valorSessao(p),st:'ok',obs:'',hora:fmtHm(a),fim:fmtHm(b),modo:o.modo,sala:pres?o.sala:'',salaNome:pres?salaN:'',avId,serie}))c++}
-      toast(`${c} sess${c>1?'ões agendadas':'ão agendada'}${pres&&!subMode?' e sala reservada':''}.`)})}
+      toast(`${c} sess${c>1?'ões agendadas':'ão agendada'}${pres&&!subMode?' e sala reservada':''}.${fechados.length?` Pulei ${fechados.map(fmtD).join(', ')}, quando a casa está fechada.`:''}`)})}
 /* agenda semanal das sessões (só da sócia; as reservas de sala aparecem para as outras só com o nome dela) */
 let agSem='';
 const AG_INI=7,AG_FIM=22,AG_PX=44;
@@ -1396,10 +1401,11 @@ let subTab='casa';
 function renderSub(){renderSub0();if(!finDona()||!S.sublocs[0])return;finStart();
   if(subTab==='fin'){finSubLoc();$('#view').innerHTML=vFin();enfeitar()}}
 // a sublocação do mês entra sozinha como saída "a pagar" (e o valor acompanha as horas enquanto não for paga)
-function finSubLoc(){const x=S.sublocs[0];if(!x||!FN.lanOk)return;const id='sb_'+mes,v=Math.round(subEsperado(x,mes)*100)/100,cur=FN.lan.find(l=>l.id===id);
-  if(cur){if(cur.pago===false&&!cur.removido&&Number(cur.valor)!==v&&!FN.pend.has(id+v)){FN.pend.add(id+v);finPut('lancamentos',id,Object.assign(stripId(cur),{valor:v}))}return}
+function finSubLoc(){const x=S.sublocs[0];if(!x||!FN.lanOk)return;const ini=((S.subA||{}).inicio||x.inicio||'').slice(0,7);if(ini&&mes<ini)return;
+  const id='sb_'+mes,pg=S.subPag[mes+'_'+x.id],v=pg?Number(pg.valor)||0:Math.round(subEsperado(x,mes)*100)/100,cur=FN.lan.find(l=>l.id===id);
+  if(cur){if(cur.pago===false&&!cur.removido&&(pg||Number(cur.valor)!==v)&&!FN.pend.has(id+v+!!pg)){FN.pend.add(id+v+!!pg);finPut('lancamentos',id,Object.assign(stripId(cur),{valor:v},pg?{pago:true}:{}))}return}
   if(!v||FN.pend.has(id))return;FN.pend.add(id);const sl=(S.subA||{}).salaNome||'sala';
-  finPut('lancamentos',id,{tipo:'saida',sub:true,data:mes+'-10',desc:'Sublocação da '+sl,cat:FIN_CATS[0],valor:v,forma:'Pix',ded:'',pago:false,criado:new Date().toISOString()})}
+  finPut('lancamentos',id,{tipo:'saida',sub:true,data:mes+'-10',desc:'Sublocação da '+sl,cat:FIN_CATS[0],valor:v,forma:'Pix',ded:'',pago:!!pg,criado:new Date().toISOString()})}
 // portal da sublocatária em páginas, com o mesmo menu lateral (e a barra de baixo no celular) das sócias
 let subPg='inicio';
 const SUB_PGS=[['inicio','Início','minha','Início'],['agenda','Agenda e reservas','salas','Agenda'],['pag','Pagamentos','financas','Pagar'],['manut','Manutenção','fornecedores','Consertos'],['manual','Manual da casa','manual','Manual'],['fin','Minhas finanças','meufin','Finanças']];
