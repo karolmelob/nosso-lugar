@@ -915,13 +915,12 @@ document.addEventListener('change',async e=>{const dg=e.target.dataset&&e.target
   b.onclick=()=>{const cur=document.documentElement.dataset.theme||'';const nx=ord[(ord.indexOf(cur)+1)%3];if(nx)document.documentElement.dataset.theme=nx;else delete document.documentElement.dataset.theme;try{nx?localStorage.setItem('nl-tema',nx):localStorage.removeItem('nl-tema')}catch(e){}pinta()}}
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 
-/* ---------- minhas finanças (área pessoal de cada sócia; piloto) ---------- */
+/* ---------- minhas finanças (área pessoal de cada sócia) ---------- */
 // Só a própria sócia lê e grava estes dados: ficam em fin/{uid do login}/... e as regras do Firebase
 // barram qualquer outra pessoa. Não entram no backup geral.
-const FIN_PILOTO=[/^karolayne/i,/^cibeli/i],FIN_PILOTO_SUB=[/^eduarda/i];
-// No piloto, a área vale para os logins da Karolayne e da Cibeli. A Karolayne é a administradora, então o login da administradora também conta
+// Vale para todas as sócias e sublocatárias. O login da administradora também conta
 // (o cadastro de sócia ligado a esse e-mail pode ser outro). Os dados ficam presos ao login, não ao "Ver como".
-const finDona=()=>{if(!fbUser)return null;if(subMode){const a=S.subA||{};return FIN_PILOTO_SUB.some(r=>r.test(a.nome||''))?{nome:a.nome,sub:true}:null}if(isAdmin)return {nome:'admin'};const s=linkedSocia();return s&&FIN_PILOTO.some(r=>r.test(s.nome||''))?s:null};
+const finDona=()=>{if(!fbUser)return null;if(subMode){const a=S.subA;return a&&a.nome?{nome:a.nome,sub:true}:null}if(isAdmin)return {nome:'admin'};return linkedSocia()||null};
 const FIN_FORMAS=['Pix','Transferência','Dinheiro','Cartão','Boleto','Outra'];
 const FIN_CATS=['Cota e aluguel da clínica','Supervisão','Análise pessoal','Cursos, livros e eventos','CRP (anuidade)','INSS','ISS','Carnê-Leão (imposto)','Impostos','Contador','Sistemas (PsicoManager, e-mail)','Material e escritório','Retirada (seu salário)','Outros'];
 // categorias que normalmente entram no livro-caixa do Carnê-Leão; cada saída pode mudar isso
@@ -1424,7 +1423,7 @@ function subAgenda(x){if(!S.allRes)return '<section class="card"><h3>Horários d
   ${HORAS.map(h=>`<tr><td class="h">${h}h</td>${DIAS.map((d,i)=>{const k=(i+1)+'_'+h,r=mapa[k],p=ped[k];return r?(r.sub===x.id?`<td><button class="slot taken mine" style="background:var(--terra)" disabled>seu</button></td>`:(()=>{const e=S.espera.find(z=>z.sala===subSala&&z.dia===i+1&&z.hora===h);return e?`<td><button class="slot taken" style="background:var(--terrabg);color:var(--terra)" data-espdel="${esc(e.id)}" title="Toque para sair da lista de espera">na espera</button></td>`:`<td><button class="slot taken" style="background:var(--line);color:var(--soft)" data-espera="${k}" title="Toque para entrar na lista de espera">ocupado</button></td>`})()):p?`<td><button class="slot" style="border-style:solid;border-color:var(--terra);color:var(--terra)" data-pedcancel="${esc(p.id)}">pedido</button></td>`:(S.espera.some(z=>z.sala===subSala&&z.dia===i+1&&z.hora===h)?`<td><button class="slot" style="border-style:solid;border-color:var(--ok);color:var(--ok);font-weight:600" data-pedir="${k}">vagou! pedir</button></td>`:`<td><button class="slot" data-pedir="${k}" aria-label="${d} ${h}h livre">livre</button></td>`)}).join('')}</tr>`).join('')}
   </tbody></table></div></section>`}
 let subTab='casa';
-// sublocatária no piloto de Minhas finanças: duas abas no topo; os dados financeiros ficam presos ao login dela
+// sublocatária com Minhas finanças: duas abas no topo; os dados financeiros ficam presos ao login dela
 function renderSub(){renderSub0();if(!finDona()||!S.sublocs[0])return;finStart();
   if(subTab==='fin'){finSubLoc();$('#view').innerHTML=vFin();enfeitar()}}
 // a sublocação do mês entra sozinha como saída "a pagar" (e o valor acompanha as horas enquanto não for paga)
