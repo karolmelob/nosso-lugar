@@ -918,8 +918,8 @@ addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 /* ---------- minhas finanças (área pessoal de cada sócia; piloto) ---------- */
 // Só a própria sócia lê e grava estes dados: ficam em fin/{uid do login}/... e as regras do Firebase
 // barram qualquer outra pessoa. Não entram no backup geral.
-const FIN_PILOTO=[/^karolayne/i],FIN_PILOTO_SUB=[/^eduarda/i];
-// No piloto, a área vale para o login da Karolayne. Ela é a administradora, então o login da administradora também conta
+const FIN_PILOTO=[/^karolayne/i,/^cibeli/i],FIN_PILOTO_SUB=[/^eduarda/i];
+// No piloto, a área vale para os logins da Karolayne e da Cibeli. A Karolayne é a administradora, então o login da administradora também conta
 // (o cadastro de sócia ligado a esse e-mail pode ser outro). Os dados ficam presos ao login, não ao "Ver como".
 const finDona=()=>{if(!fbUser)return null;if(subMode){const a=S.subA||{};return FIN_PILOTO_SUB.some(r=>r.test(a.nome||''))?{nome:a.nome,sub:true}:null}if(isAdmin)return {nome:'admin'};const s=linkedSocia();return s&&FIN_PILOTO.some(r=>r.test(s.nome||''))?s:null};
 const FIN_FORMAS=['Pix','Transferência','Dinheiro','Cartão','Boleto','Outra'];
