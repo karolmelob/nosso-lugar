@@ -70,9 +70,10 @@ service cloud.firestore {
     match /comprovantes/{id} { allow get, write: if isSub() && id.matches('^sub_[0-9]{4}-[0-9]{2}_' + mySub() + '$'); }
 
     // Finanças pessoais (pacientes, entradas e saídas): só a dona lê e altera, pelo próprio login.
-    // Nenhuma outra sócia, nem a administradora, tem acesso. Dados de pacientes são sensíveis (LGPD).
+    // Vale para as sócias e para as sublocatárias com acesso. Nenhuma outra pessoa, nem a administradora,
+    // tem acesso. Dados de pacientes são sensíveis (LGPD).
     match /fin/{dono}/{parte}/{id} {
-      allow read, write: if request.auth != null && request.auth.uid == dono && canUse()
+      allow read, write: if request.auth != null && request.auth.uid == dono && (canUse() || isSub())
         && parte in ['pacientes', 'lancamentos', 'notas', 'sessoes', 'fixas', 'perfil'];
     }
 
