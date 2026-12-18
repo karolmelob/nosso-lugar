@@ -1275,8 +1275,9 @@ const DSEM=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feir
 function waNum(t){let d=soDig(t);if(d.length===10||d.length===11)d='55'+d;return d.length>=12?d:''}
 function lembLista(dt){const dow=parseD(dt).getDay(),l=[];
   FN.ses.filter(s=>s.data===dt&&s.st!=='fn').forEach(s=>{const p=pacDe(s.pac);if(p)l.push({p,s})});
-  // pacientes com dia fixo nesse dia da semana que ainda não têm a sessão criada
-  if(!fechadoEm(dt))FN.pac.filter(p=>p.ativo!==false&&Number(p.dia)===dow&&!l.some(x=>x.p.id===p.id)&&!FN.ses.some(s=>s.pac===p.id&&s.data===dt))
+  // pacientes com dia fixo nesse dia da semana que ainda não têm a sessão criada, só para quem não usa a agenda
+  // (sem nenhuma sessão de hoje em diante): quem agenda as sessões recebe lembrete só do que está na agenda
+  if(!fechadoEm(dt))FN.pac.filter(p=>p.ativo!==false&&Number(p.dia)===dow&&!l.some(x=>x.p.id===p.id)&&!FN.ses.some(s=>s.pac===p.id&&(s.data===dt||s.data>=todayISO)))
     .forEach(p=>l.push({p,s:null}));
   const hk=x=>{const n=hm((x.s&&x.s.hora)||x.p.hora);return n==null?9999:n};return l.sort((a,b)=>hk(a)-hk(b)||(a.p.nome||'').localeCompare(b.p.nome||''))}
 function lembTexto(p,dt,hr){hr=hr||p.hora;const d=parseD(dt),amanha=addDias(todayISO,1)===dt,hoje=todayISO===dt,dd=`${pad(d.getDate())}/${pad(d.getMonth()+1)}`;
@@ -1311,7 +1312,7 @@ function lembCard(){if(!lembData)lembData=addDias(todayISO,1);const dt=lembData,
   return `<section class="card" style="margin-bottom:22px"><div class="row sp"><h3>Lembretes pelo WhatsApp</h3><div class="row"><button class="lnk" data-flembmsg="1">Editar mensagem</button><input type="date" id="flembd" value="${esc(dt)}" style="width:auto"></div></div>
   <p class="soft" style="margin-top:0">Toque em "Lembrar" e o WhatsApp abre com a mensagem pronta para ${dt===addDias(todayISO,1)?'amanhã':esc(fmtD(dt))}. Você só aperta enviar.${confOn()?' A mensagem leva um link para o paciente confirmar ou desmarcar; a resposta aparece aqui e na sua agenda.':''}${l.length?` ${n} de ${l.length} enviado${l.length>1?'s':''}.`:''}${(()=>{if(!confOn())return '';const c=l.filter(x=>x.s&&(confDe(x.s.id)||{}).resp==='confirmou').length;return l.length?` ${c} confirmad${c>1?'os':'o'}.`:''})()}</p>
   ${!confOn()&&isAdmin&&!subMode?`<p class="soft" style="margin-top:0"><button class="lnk" data-fconfon="1">Ativar o link de confirmação pelo paciente (só para você)</button></p>`:''}
-  ${l.length?`<ul class="list">${l.map(({p,s:se})=>{const w=waNum(p.tel),ok=env[p.id];return `<li class="${ok?'done':''}"><span class="grow"><span class="t"><b>${esc(nomePac(p))}</b></span>${p.hora?` <span class="soft">· ${esc(p.hora)}</span>`:''}${w?'':'<br><span class="pill p-warn">Sem celular no cadastro</span>'}</span>
+  ${l.length?`<ul class="list">${l.map(({p,s:se})=>{const w=waNum(p.tel),ok=env[p.id];return `<li class="${ok?'done':''}"><span class="grow"><span class="t"><b>${esc(nomePac(p))}</b></span>${(se&&se.hora)||p.hora?` <span class="soft">· ${esc((se&&se.hora)||p.hora)}</span>`:''}${w?'':'<br><span class="pill p-warn">Sem celular no cadastro</span>'}</span>
     ${(()=>{const r=confOn()&&se?(confDe(se.id)||{}).resp:'';return r==='confirmou'?'<span class="pill p-ok">Confirmou</span>':''})()}
     ${ok?`<span class="pill p-ok">Enviado</span><button class="lnk" style="color:var(--soft)" data-flembdes="${esc(p.id)}">Desfazer</button>`:''}
     ${w?`<a class="lnk" style="font-weight:600;color:var(--acc);padding:8px 6px;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${w}?text=${encodeURIComponent(lembTexto(p,dt,se&&se.hora))}" data-flemb="${esc(p.id)}" data-fconf="${esc(se?se.id:'')}">${ok?'Lembrar de novo':'Lembrar'}</a>`:`<button class="lnk" data-fpac="${esc(p.id)}">Pôr celular</button>`}</li>`}).join('')}</ul>`:`<p class="vazio">Nenhuma sessão em ${esc(fmtD(dt))}.</p>`}
