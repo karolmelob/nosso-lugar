@@ -1275,9 +1275,9 @@ const DSEM=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feir
 function waNum(t){let d=soDig(t);if(d.length===10||d.length===11)d='55'+d;return d.length>=12?d:''}
 function lembLista(dt){const dow=parseD(dt).getDay(),l=[];
   FN.ses.filter(s=>s.data===dt&&s.st!=='fn').forEach(s=>{const p=pacDe(s.pac);if(p)l.push({p,s})});
-  // pacientes com dia fixo nesse dia da semana que ainda não têm a sessão criada, só para quem não usa a agenda
-  // (sem nenhuma sessão de hoje em diante): quem agenda as sessões recebe lembrete só do que está na agenda
-  if(!fechadoEm(dt))FN.pac.filter(p=>p.ativo!==false&&Number(p.dia)===dow&&!l.some(x=>x.p.id===p.id)&&!FN.ses.some(s=>s.pac===p.id&&(s.data===dt||s.data>=todayISO)))
+  // pacientes com dia fixo nesse dia da semana, só para quem não usa a agenda (nenhuma sessão de hoje em diante):
+  // quem agenda recebe lembrete só do que está na agenda, com o horário da sessão (remarcações incluídas)
+  if(!fechadoEm(dt)&&!FN.ses.some(s=>s.data>=todayISO))FN.pac.filter(p=>p.ativo!==false&&Number(p.dia)===dow&&!l.some(x=>x.p.id===p.id))
     .forEach(p=>l.push({p,s:null}));
   const hk=x=>{const n=hm((x.s&&x.s.hora)||x.p.hora);return n==null?9999:n};return l.sort((a,b)=>hk(a)-hk(b)||(a.p.nome||'').localeCompare(b.p.nome||''))}
 function lembTexto(p,dt,hr){hr=hr||p.hora;const d=parseD(dt),amanha=addDias(todayISO,1)===dt,hoje=todayISO===dt,dd=`${pad(d.getDate())}/${pad(d.getMonth()+1)}`;
