@@ -1284,6 +1284,7 @@ function lembTexto(p,dt,hr){hr=hr||p.hora;const d=parseD(dt),amanha=addDias(toda
   const dia=hoje?`hoje (${dd})`:amanha?`amanhã, ${DSEM[d.getDay()]} (${dd})`:`${['no','na','na','na','na','na','no'][d.getDay()]} ${DSEM[d.getDay()]}, ${dd}`;
   const nome=nomePac(p).trim().split(/\s+/)[0];let t=(FN.perfil||{}).msgLembrete||LEMB_PADRAO;
   t=hr?t.replace(/\{hora\}/g,horaTxt(hr)):t.replace(/\s*(às|as)\s*\{hora\}/gi,'').replace(/\{hora\}/g,'');
+  if(!confOn())t=t.replace(/[^\n]*\{link\}[^\n]*\n?/g,'');
   return t.replace(/\{nome\}/g,nome).replace(/\{dia\}/g,dia)}
 /* confirmação pelo paciente: o lembrete leva um link (confirmar.html) para o paciente confirmar ou desmarcar.
    Só para quem a administradora liberou em config/geral.confirmaUids. Desmarcou: a sessão vira "falta não cobrada" e a sala é liberada. */
@@ -1317,14 +1318,14 @@ function lembCard(){if(!lembData)lembData=addDias(todayISO,1);const dt=lembData,
     ${ok?`<span class="pill p-ok">Enviado</span><button class="lnk" style="color:var(--soft)" data-flembdes="${esc(p.id)}">Desfazer</button>`:''}
     ${w?`<a class="lnk" style="font-weight:600;color:var(--acc);padding:8px 6px;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${w}?text=${encodeURIComponent(lembTexto(p,dt,se&&se.hora))}" data-flemb="${esc(p.id)}" data-fconf="${esc(se?se.id:'')}">${ok?'Lembrar de novo':'Lembrar'}</a>`:`<button class="lnk" data-fpac="${esc(p.id)}">Pôr celular</button>`}</li>`}).join('')}</ul>`:`<p class="vazio">Nenhuma sessão em ${esc(fmtD(dt))}.</p>`}
   ${(()=>{if(!confOn())return '';const d=FN.ses.filter(x=>x.data===dt&&x.conf==='desmarcou');return d.length?`<p class="soft" style="margin:12px 0 0"><span class="pill p-warn">Desmarcaram pelo link</span> ${d.map(x=>esc(nomePac(pacDe(x.pac)||{}))).join(', ')}. A sala foi liberada e a sessão ficou como falta não cobrada.</p>`:''})()}</section>`}
-function lembMsg(){form('Mensagem do lembrete',[{k:'msg',l:'Use {nome}, {dia} e {hora}: o sistema troca pelo primeiro nome, o dia e o horário do paciente.',t:'textarea'}],{msg:(FN.perfil||{}).msgLembrete||LEMB_PADRAO},
+function lembMsg(){form('Mensagem do lembrete',[{k:'msg',get l(){return 'Use {nome}, {dia} e {hora}: o sistema troca pelo primeiro nome, o dia e o horário do paciente.'+(confOn()?' Use {link} onde deve entrar o link para confirmar ou desmarcar (sem {link}, ele vai no fim).':'')},t:'textarea'}],{msg:(FN.perfil||{}).msgLembrete||LEMB_PADRAO},
   o=>finPut('perfil','dados',Object.assign({},FN.perfil||{},{msgLembrete:o.msg&&o.msg!==LEMB_PADRAO?o.msg:''})))}
 const lembMarca=async(pid,on)=>{const k='lemb_'+lembData,env=Object.assign({},(FN.notas[k]||{}).env||{});if(on)env[pid]=new Date().toISOString();else delete env[pid];FN.notas[k]={env};render();await finPut('notas',k,{env})};
 document.addEventListener('click',e=>{if(!finDona())return;const a=e.target.closest&&e.target.closest('[data-flemb],[data-flembdes],[data-flembmsg],[data-fconfon]');if(!a)return;
   if(a.dataset.fconfon){write(()=>db.doc('config/geral').update({confirmaUids:firebase.firestore.FieldValue.arrayUnion(fbUser.uid)})).then(ok=>ok&&toast('Pronto: os próximos lembretes levam o link de confirmação.'));return}
   if(a.dataset.flembmsg)return lembMsg();if(a.dataset.flembdes)return lembMarca(a.dataset.flembdes,false);
   if(confOn()&&a.dataset.flemb){e.preventDefault();const pid=a.dataset.flemb,p=pacDe(pid),dt=lembData,w=window.open('about:blank','_blank');
-    confLink(p,dt,a.dataset.fconf).then(url=>{if(!url){if(w)w.close();return}const h=a.href+encodeURIComponent('\n\nConfirme ou desmarque por aqui: '+url);
+    confLink(p,dt,a.dataset.fconf).then(url=>{if(!url){if(w)w.close();return}const [h0,q0]=a.href.split('?text='),t0=decodeURIComponent(q0||''),h=h0+'?text='+encodeURIComponent(t0.includes('{link}')?t0.replace(/\{link\}/g,url):t0+'\n\n👉 Para *confirmar* sua presença ou *desmarcar*, toque no link:\n'+url);
       if(w){w.opener=null;w.location.href=h}else location.href=h;lembMarca(pid,true)});return}
   setTimeout(()=>lembMarca(a.dataset.flemb,true),300)});
 document.addEventListener('change',e=>{if(e.target.id==='flembd'&&finDona()){lembData=e.target.value||addDias(todayISO,1);render()}});
