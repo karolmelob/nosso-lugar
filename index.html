@@ -1310,8 +1310,9 @@ async function confAplicar(){if(!FN.sesOk||!fbUser)return;
       if(!await finPut('sessoes',se.id,o)){confFeito.delete(k);continue}}
     await write(()=>db.collection('confirma').doc(c.id).update({aplic:c.resp}))}}
 function lembCard(){if(!lembData)lembData=addDias(todayISO,1);const dt=lembData,l=lembLista(dt),env=(FN.notas['lemb_'+dt]||{}).env||{},n=l.filter(x=>env[x.p.id]).length;
-  return `<section class="card" style="margin-bottom:22px"><div class="row sp"><h3>Lembretes pelo WhatsApp</h3><div class="row"><button class="lnk" data-flembmsg="1">Editar mensagem</button><input type="date" id="flembd" value="${esc(dt)}" style="width:auto"></div></div>
+  return `<section class="card" style="margin-bottom:22px"><div class="row sp"><h3>Lembretes pelo WhatsApp</h3><div class="row">${(()=>{const e2=(FN.notas['lemb_'+dt]||{}).env||{},pend=l.filter(x=>!e2[x.p.id]&&waNum(x.p.tel)).length;return pend&&!lembSeq?`<button class="pri" data-flembseq="1">Lembrar todos (${pend})</button>`:''})()}<button class="lnk" data-flembmsg="1">Editar mensagem</button><input type="date" id="flembd" value="${esc(dt)}" style="width:auto"></div></div>
   <p class="soft" style="margin-top:0">Toque em "Lembrar" e o WhatsApp abre com a mensagem pronta para ${dt===addDias(todayISO,1)?'amanhã':esc(fmtD(dt))}. Você só aperta enviar.${confOn()?' A mensagem leva um link para o paciente confirmar ou desmarcar; a resposta aparece aqui e na sua agenda.':''}${l.length?` ${n} de ${l.length} enviado${l.length>1?'s':''}.`:''}${(()=>{if(!confOn())return '';const c=l.filter(x=>x.s&&(confDe(x.s.id)||{}).resp==='confirmou').length;return l.length?` ${c} confirmad${c>1?'os':'o'}.`:''})()}</p>
+  ${lembSeq&&lembSeq.dt===dt&&lembSeq.fila.length?(()=>{const p=pacDe(lembSeq.fila[0])||{};return `<div class="card hero" style="padding:14px 16px;margin:0 0 12px"><p style="margin:0 0 8px"><b>${lembSeq.feitos} de ${lembSeq.total}</b> aberto${lembSeq.feitos>1?'s':''} no WhatsApp. Envie a mensagem lá e volte aqui para abrir o próximo.</p><div class="row"><button class="pri" data-flembprox="1">Próximo: ${esc(nomePac(p))}</button><button class="lnk" data-flembpare="1">Parar</button></div></div>`})():''}
   ${!confOn()&&isAdmin&&!subMode?`<p class="soft" style="margin-top:0"><button class="lnk" data-fconfon="1">Ativar o link de confirmação pelo paciente (só para você)</button></p>`:''}
   ${l.length?`<ul class="list">${l.map(({p,s:se})=>{const w=waNum(p.tel),ok=env[p.id];return `<li class="${ok?'done':''}"><span class="grow"><span class="t"><b>${esc(nomePac(p))}</b></span>${(se&&se.hora)||p.hora?` <span class="soft">· ${esc((se&&se.hora)||p.hora)}</span>`:''}${w?'':'<br><span class="pill p-warn">Sem celular no cadastro</span>'}</span>
     ${(()=>{const r=confOn()&&se?(confDe(se.id)||{}).resp:'';return r==='confirmou'?'<span class="pill p-ok">Confirmou</span>':''})()}
@@ -1321,13 +1322,24 @@ function lembCard(){if(!lembData)lembData=addDias(todayISO,1);const dt=lembData,
 function lembMsg(){form('Mensagem do lembrete',[{k:'msg',get l(){return 'Use {nome}, {dia} e {hora}: o sistema troca pelo primeiro nome, o dia e o horário do paciente.'+(confOn()?' Use {link} onde deve entrar o link para confirmar ou desmarcar (sem {link}, ele vai no fim).':'')},t:'textarea'}],{msg:(FN.perfil||{}).msgLembrete||LEMB_PADRAO},
   o=>finPut('perfil','dados',Object.assign({},FN.perfil||{},{msgLembrete:o.msg&&o.msg!==LEMB_PADRAO?o.msg:''})))}
 const lembMarca=async(pid,on)=>{const k='lemb_'+lembData,env=Object.assign({},(FN.notas[k]||{}).env||{});if(on)env[pid]=new Date().toISOString();else delete env[pid];FN.notas[k]={env};render();await finPut('notas',k,{env})};
-document.addEventListener('click',e=>{if(!finDona())return;const a=e.target.closest&&e.target.closest('[data-flemb],[data-flembdes],[data-flembmsg],[data-fconfon]');if(!a)return;
+document.addEventListener('click',e=>{if(!finDona())return;const a=e.target.closest&&e.target.closest('[data-flemb],[data-flembdes],[data-flembmsg],[data-fconfon],[data-flembseq],[data-flembprox],[data-flembpare]');if(!a)return;
   if(a.dataset.fconfon){write(()=>db.doc('config/geral').update({confirmaUids:firebase.firestore.FieldValue.arrayUnion(fbUser.uid)})).then(ok=>ok&&toast('Pronto: os próximos lembretes levam o link de confirmação.'));return}
   if(a.dataset.flembmsg)return lembMsg();if(a.dataset.flembdes)return lembMarca(a.dataset.flembdes,false);
-  if(confOn()&&a.dataset.flemb){e.preventDefault();const pid=a.dataset.flemb,p=pacDe(pid),dt=lembData,w=window.open('about:blank','_blank');
-    confLink(p,dt,a.dataset.fconf).then(url=>{if(!url){if(w)w.close();return}const [h0,q0]=a.href.split('?text='),t0=decodeURIComponent(q0||''),h=h0+'?text='+encodeURIComponent(t0.includes('{link}')?t0.replace(/\{link\}/g,url):t0+'\n\n👉 Para *confirmar* sua presença ou *desmarcar*, toque no link:\n'+url);
-      if(w){w.opener=null;w.location.href=h}else location.href=h;lembMarca(pid,true)});return}
-  setTimeout(()=>lembMarca(a.dataset.flemb,true),300)});
+  if(a.dataset.flembseq)return lembSeqIni();if(a.dataset.flembpare){lembSeq=null;render();return}
+  if(a.dataset.flembprox){const pid=lembSeq&&lembSeq.fila[0],x=pid&&document.querySelector(`a[data-flemb="${CSS.escape(pid)}"]`);
+    if(!x){lembSeq=null;render();return}lembSeq.fila.shift();lembSeq.feitos++;lembAbrir(x);if(!lembSeq.fila.length){lembSeq=null;toast('Pronto: esse foi o último da lista.')}render();return}
+  if(a.dataset.flemb){e.preventDefault();lembAbrir(a)}});
+/* abre o WhatsApp sempre na mesma aba ("nlwhats"), para não acumular abas; com a confirmação ativa, põe o link na mensagem */
+function lembAbrir(a){const pid=a.dataset.flemb,p=pacDe(pid),dt=lembData;
+  if(!confOn()){const w=window.open(a.href,'nlwhats');if(w)try{w.opener=null}catch(e){}setTimeout(()=>lembMarca(pid,true),300);return}
+  const w=window.open('about:blank','nlwhats');
+  confLink(p,dt,a.dataset.fconf).then(url=>{if(!url)return;const [h0,q0]=a.href.split('?text='),t0=decodeURIComponent(q0||''),h=h0+'?text='+encodeURIComponent(t0.includes('{link}')?t0.replace(/\{link\}/g,url):t0+'\n\n👉 Para *confirmar* sua presença ou *desmarcar*, toque no link:\n'+url);
+    if(w){try{w.opener=null}catch(e){}w.location.href=h}else location.href=h;lembMarca(pid,true)})}
+/* "Lembrar todos": um paciente por vez, na mesma aba do WhatsApp; ela envia lá e toca em "Próximo" aqui */
+let lembSeq=null;
+function lembSeqIni(){const dt=lembData,env=(FN.notas['lemb_'+dt]||{}).env||{};
+  const fila=lembLista(dt).filter(x=>!env[x.p.id]&&waNum(x.p.tel)).map(x=>x.p.id);if(!fila.length){toast('Todos já receberam o lembrete.');return}
+  const x=document.querySelector(`a[data-flemb="${CSS.escape(fila[0])}"]`);if(!x)return;lembSeq={dt,fila:fila.slice(1),feitos:1,total:fila.length};lembAbrir(x);if(!lembSeq.fila.length){lembSeq=null;toast('Pronto: esse era o único da lista.')}render()}
 document.addEventListener('change',e=>{if(e.target.id==='flembd'&&finDona()){lembData=e.target.value||addDias(todayISO,1);render()}});
 /* Receita Saúde: arquivo de importação do Carnê-Leão Web (e-CAC > Carnê-Leão > Escrituração > Importar Escrituração).
    Layout do Manual do Receita Saúde: CSV com ";" e até 1000 linhas do mesmo ano, sem cabeçalho:
