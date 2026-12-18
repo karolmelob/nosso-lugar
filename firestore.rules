@@ -79,6 +79,28 @@ service cloud.firestore {
         && parte in ['pacientes', 'lancamentos', 'notas', 'sessoes', 'fixas', 'perfil'];
     }
 
+    // Confirmação de sessão pelo paciente (link do lembrete do WhatsApp, sem login).
+    // Só quem foi liberada pela administradora (config/geral.confirmaUids) cria links, e só para si.
+    // O paciente abre o registro pelo código aleatório do link (sem listar) e só pode responder
+    // "confirmou" ou "desmarcou" antes do horário da sessão. O registro não tem nome nem contato do paciente.
+    function confirmaOk() {
+      return request.auth != null && hasCfg()
+        && request.auth.uid in get(cfgPath()).data.get('confirmaUids', []);
+    }
+    match /confirma/{id} {
+      allow get: if true;
+      allow list: if request.auth != null && resource.data.dono == request.auth.uid;
+      allow create: if confirmaOk() && request.resource.data.dono == request.auth.uid && id.size() >= 20
+        && request.resource.data.quando is timestamp;
+      allow update: if (request.auth != null && resource.data.dono == request.auth.uid
+          && request.resource.data.dono == resource.data.dono)
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resp', 'respEm'])
+          && request.resource.data.resp in ['confirmou', 'desmarcou']
+          && request.resource.data.respEm == request.time
+          && request.time < resource.data.quando);
+      allow delete: if request.auth != null && resource.data.dono == request.auth.uid;
+    }
+
     // Mural, recados para todas: todas as sócias leem e escrevem. Aqui só ficam recados gerais (para == '').
     match /recados/{id} {
       allow read: if canUse() && resource.data.para == '';
@@ -106,7 +128,7 @@ service cloud.firestore {
 
     // Dados do dia a dia (contas, salas, compras, votações etc.): todas as sócias leem e alteram.
     match /{col}/{id} {
-      allow read, write: if canUse() && !(col in ['config', 'delegacoes', 'fin', 'recados', 'recPriv']);
+      allow read, write: if canUse() && !(col in ['config', 'delegacoes', 'fin', 'recados', 'recPriv', 'confirma']);
     }
   }
 }

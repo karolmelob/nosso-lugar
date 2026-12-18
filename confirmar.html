@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Confirmar sessão</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#faf7f3,#191614);--card:light-dark(#fff,#23201d);--ink:light-dark(#1f1d1b,#f2ede7);--soft:light-dark(#77706a,#b3aaa1);--line:light-dark(#eee8e1,#35302b);--terra:light-dark(#b0573a,#dd8a6c);--ok:light-dark(#3f7d55,#7cc48f);--okbg:light-dark(#e6f3ea,#1f3528);--bad:light-dark(#b3261e,#f08a80);--badbg:light-dark(#fce4e1,#43211e)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:16px/1.55 Montserrat,system-ui,sans-serif;padding:20px}
+.card{width:min(100%,440px);background:var(--card);border:1px solid var(--line);border-radius:22px;padding:28px 24px;text-align:center;box-shadow:0 4px 24px #0000000d}
+img{width:72px;height:72px;border-radius:50%}
+h1{font:600 30px/1.1 "Cormorant Garamond",Georgia,serif;color:var(--terra);margin:12px 0 6px}
+p{margin:8px 0;color:var(--soft)}
+.quando{font-size:19px;font-weight:600;color:var(--ink);margin:14px 0 20px}
+button{display:block;width:100%;min-height:52px;margin:10px 0;border-radius:14px;border:0;font:600 17px Montserrat,system-ui,sans-serif;cursor:pointer}
+.sim{background:var(--ok);color:#fff}
+.nao{background:transparent;color:var(--bad);border:2px solid var(--bad)}
+.st{padding:14px;border-radius:14px;margin:14px 0;font-weight:600}
+.st.ok{background:var(--okbg);color:var(--ok)}.st.bad{background:var(--badbg);color:var(--bad)}
+button:disabled{opacity:.6}
+</style>
+</head>
+<body>
+<main class="card" id="c"><img src="icon-192.png" alt=""><h1>Sua sessão</h1><p>Carregando…</p></main>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+// Página para o paciente confirmar ou desmarcar a sessão, aberta pelo link do lembrete do WhatsApp.
+// Não precisa de login. O link traz um código aleatório; o registro só tem a data, o horário e o nome da profissional.
+const FB={apiKey:"AIzaSyC5o5-58_O4_zuLoNgePqxarnuMrps0pww",authDomain:"nosso-lugar-admin.firebaseapp.com",projectId:"nosso-lugar-admin",storageBucket:"nosso-lugar-admin.firebasestorage.app",messagingSenderId:"665610090279",appId:"1:665610090279:web:1bdfd34dc41f1ef81cdb02"};
+const $c=document.getElementById('c');
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tela=(corpo)=>{$c.innerHTML='<img src="icon-192.png" alt=""><h1>Sua sessão</h1>'+corpo};
+const tok=location.hash.slice(1);
+let ref=null,dados=null;
+function mostrar(){const d=dados,passou=d.quando&&d.quando.toDate()<new Date();
+  let h=`<p>com ${esc(d.prof||'sua psicóloga')}</p><div class="quando">${esc(d.dia||'')}</div>`;
+  if(d.resp==='confirmou')h+=`<div class="st ok">Presença confirmada. Até lá!</div>`;
+  if(d.resp==='desmarcou')h+=`<div class="st bad">Sessão desmarcada. Sua psicóloga já foi avisada.</div>`;
+  if(passou)h+=d.resp?'':'<p>O horário desta sessão já passou.</p>';
+  else if(d.resp==='confirmou')h+=`<button class="nao" id="nao">Preciso desmarcar</button>`;
+  else if(!d.resp)h+=`<button class="sim" id="sim">Confirmar presença</button><button class="nao" id="nao">Preciso desmarcar</button>`;
+  else h+='<p>Se quiser remarcar, fale com sua psicóloga pelo WhatsApp.</p>';
+  tela(h);
+  const b1=document.getElementById('sim'),b2=document.getElementById('nao');
+  if(b1)b1.onclick=()=>responder('confirmou');
+  if(b2)b2.onclick=()=>{if(b2.dataset.c)return responder('desmarcou');b2.dataset.c=1;b2.textContent='Toque de novo para desmarcar'};
+}
+async function responder(r){document.querySelectorAll('button').forEach(b=>b.disabled=true);
+  try{await ref.update({resp:r,respEm:firebase.firestore.FieldValue.serverTimestamp()});dados.resp=r;mostrar()}
+  catch(e){tela('<p>Não consegui registrar sua resposta. Confira a internet e tente de novo, ou responda pelo WhatsApp.</p>')}}
+(async()=>{
+  if(!/^[A-Za-z0-9]{20,}$/.test(tok)){tela('<p>Este link não está completo. Abra de novo pela mensagem do WhatsApp.</p>');return}
+  try{firebase.initializeApp(FB);ref=firebase.firestore().collection('confirma').doc(tok);const s=await ref.get();
+    if(!s.exists){tela('<p>Não encontrei esta sessão. Ela pode ter sido remarcada; fale com sua psicóloga pelo WhatsApp.</p>');return}
+    dados=s.data();mostrar()}
+  catch(e){tela('<p>Não consegui abrir agora. Confira a internet e recarregue a página.</p>')}
+})();
+</script>
+</body>
+</html>

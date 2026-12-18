@@ -935,11 +935,12 @@ const FIN_DED=new Set(['Cota e aluguel da clínica','Supervisão','Cursos, livro
 const dedDe=x=>x.cat!==FIN_RET&&(x.ded==='s'||(x.ded!=='n'&&FIN_DED.has(x.cat))),pagoDe=x=>x.pago!==false,FIN_DEDO=[['','Pela categoria'],['s','Dedutível'],['n','Não dedutível']];
 const FIN_ST={ok:'Realizada',fc:'Falta cobrada',fn:'Falta não cobrada'};
 const FN={uid:'',pac:[],lan:[],notas:{},ses:[],fix:[],perfil:{},ok:false,lanOk:false,fixOk:false,pend:new Set()};let finTab='agenda';
-function finStart(){if(!db||!fbUser||FN.uid===fbUser.uid)return;const u=fbUser.uid,base=db.collection('fin').doc(u);Object.assign(FN,{uid:u,ok:false,lanOk:false,fixOk:false,erro:0,pac:[],lan:[],notas:{},ses:[],fix:[],perfil:{},pend:new Set()});
+function finStart(){if(!db||!fbUser||FN.uid===fbUser.uid)return;const u=fbUser.uid,base=db.collection('fin').doc(u);Object.assign(FN,{uid:u,ok:false,lanOk:false,fixOk:false,erro:0,pac:[],lan:[],notas:{},ses:[],fix:[],perfil:{},pend:new Set(),conf:[],sesOk:false});
   const l=[base.collection('pacientes').onSnapshot(s=>{FN.pac=toArr(s);FN.ok=true;render()},()=>{FN.erro=1;render()}),
   base.collection('lancamentos').onSnapshot(s=>{FN.lan=toArr(s);FN.lanOk=true;render()},()=>{}),
   base.collection('notas').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());FN.notas=o;render()},()=>{}),
-  base.collection('sessoes').onSnapshot(s=>{FN.ses=toArr(s);render()},()=>{}),
+  base.collection('sessoes').onSnapshot(s=>{FN.ses=toArr(s);FN.sesOk=true;confAplicar();render()},()=>{}),
+  db.collection('confirma').where('dono','==',u).onSnapshot(s=>{FN.conf=toArr(s);confAplicar();render()},()=>{}),
   base.collection('fixas').onSnapshot(s=>{FN.fix=toArr(s);FN.fixOk=true;render()},()=>{}),
   base.collection('perfil').doc('dados').onSnapshot(s=>{FN.perfil=s.exists?s.data():{};render()},()=>{})];
   dataUnsubs.push(()=>{l.forEach(f=>f());FN.uid=''})}
@@ -1283,17 +1284,47 @@ function lembTexto(p,dt,hr){hr=hr||p.hora;const d=parseD(dt),amanha=addDias(toda
   const nome=nomePac(p).trim().split(/\s+/)[0];let t=(FN.perfil||{}).msgLembrete||LEMB_PADRAO;
   t=hr?t.replace(/\{hora\}/g,horaTxt(hr)):t.replace(/\s*(às|as)\s*\{hora\}/gi,'').replace(/\{hora\}/g,'');
   return t.replace(/\{nome\}/g,nome).replace(/\{dia\}/g,dia)}
+/* confirmação pelo paciente: o lembrete leva um link (confirmar.html) para o paciente confirmar ou desmarcar.
+   Só para quem a administradora liberou em config/geral.confirmaUids. Desmarcou: a sessão vira "falta não cobrada" e a sala é liberada. */
+const confOn=()=>!!(fbUser&&!subMode&&(cfg().confirmaUids||[]).includes(fbUser.uid));
+const confTok=()=>{const a=new Uint8Array(24);crypto.getRandomValues(a);const c='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';return Array.from(a,b=>c[b%62]).join('')};
+const confUrl=t=>location.origin+location.pathname.replace(/[^/]*$/,'')+'confirmar.html#'+t;
+const confDe=sid=>(FN.conf||[]).filter(c=>c.ses===sid).sort((a,b)=>(b.criado||'').localeCompare(a.criado||''))[0];
+const confProf=()=>{const n=String((FN.perfil||{}).nome||'').trim().split(/\s+/).filter(Boolean);return n.length?(n.length>1?n[0]+' '+n[n.length-1]:n[0]):finEu()};
+async function confLink(p,dt,sid){
+  if(!sid){sid=dt+'_'+p.id;if(!FN.ses.some(x=>x.id===sid)&&!await finPut('sessoes',sid,{pac:p.id,data:dt,valor:valorSessao(p),st:'ok',obs:'',hora:p.hora||''}))return ''}
+  const se=FN.ses.find(x=>x.id===sid)||{},hr=se.hora||p.hora||'',c=confDe(sid);
+  if(c&&c.dt===dt&&c.hr===hr&&c.resp!=='desmarcou')return confUrl(c.id);
+  const [y,m,d]=dt.split('-').map(Number),n=hm(hr),q=new Date(y,m-1,d,n==null?23:Math.floor(n/60),n==null?59:n%60),ds=DSEM[q.getDay()];
+  const tok=confTok(),ok=await write(()=>db.collection('confirma').doc(tok).set({dono:fbUser.uid,ses:sid,dt,hr,quando:firebase.firestore.Timestamp.fromDate(q),
+    dia:`${ds[0].toUpperCase()+ds.slice(1)}, ${pad(d)}/${pad(m)}${hr?' às '+horaTxt(hr):''}`,prof:confProf(),criado:new Date().toISOString(),resp:null}));
+  return ok?confUrl(tok):''}
+const confFeito=new Set();
+async function confAplicar(){if(!FN.sesOk||!fbUser)return;
+  for(const c of FN.conf||[]){if(!c.resp||c.aplic===c.resp)continue;const k=c.id+c.resp;if(confFeito.has(k))continue;confFeito.add(k);
+    const se=FN.ses.find(x=>x.id===c.ses);
+    if(se){const o=stripId(se);o.conf=c.resp;
+      if(c.resp==='desmarcou'&&se.st==='ok'){o.st='fn';o.obs=(se.obs?se.obs+' · ':'')+'Desmarcada pelo paciente pelo link';if(se.avId){await del('avulsas',se.avId);o.avId=''}}
+      if(!await finPut('sessoes',se.id,o)){confFeito.delete(k);continue}}
+    await write(()=>db.collection('confirma').doc(c.id).update({aplic:c.resp}))}}
 function lembCard(){if(!lembData)lembData=addDias(todayISO,1);const dt=lembData,l=lembLista(dt),env=(FN.notas['lemb_'+dt]||{}).env||{},n=l.filter(x=>env[x.p.id]).length;
   return `<section class="card" style="margin-bottom:22px"><div class="row sp"><h3>Lembretes pelo WhatsApp</h3><div class="row"><button class="lnk" data-flembmsg="1">Editar mensagem</button><input type="date" id="flembd" value="${esc(dt)}" style="width:auto"></div></div>
-  <p class="soft" style="margin-top:0">Toque em "Lembrar" e o WhatsApp abre com a mensagem pronta para ${dt===addDias(todayISO,1)?'amanhã':esc(fmtD(dt))}. Você só aperta enviar.${l.length?` ${n} de ${l.length} enviado${l.length>1?'s':''}.`:''}</p>
+  <p class="soft" style="margin-top:0">Toque em "Lembrar" e o WhatsApp abre com a mensagem pronta para ${dt===addDias(todayISO,1)?'amanhã':esc(fmtD(dt))}. Você só aperta enviar.${confOn()?' A mensagem leva um link para o paciente confirmar ou desmarcar; a resposta aparece aqui e na sua agenda.':''}${l.length?` ${n} de ${l.length} enviado${l.length>1?'s':''}.`:''}${(()=>{if(!confOn())return '';const c=l.filter(x=>x.s&&(confDe(x.s.id)||{}).resp==='confirmou').length;return l.length?` ${c} confirmad${c>1?'os':'o'}.`:''})()}</p>
+  ${!confOn()&&isAdmin&&!subMode?`<p class="soft" style="margin-top:0"><button class="lnk" data-fconfon="1">Ativar o link de confirmação pelo paciente (só para você)</button></p>`:''}
   ${l.length?`<ul class="list">${l.map(({p,s:se})=>{const w=waNum(p.tel),ok=env[p.id];return `<li class="${ok?'done':''}"><span class="grow"><span class="t"><b>${esc(nomePac(p))}</b></span>${p.hora?` <span class="soft">· ${esc(p.hora)}</span>`:''}${w?'':'<br><span class="pill p-warn">Sem celular no cadastro</span>'}</span>
+    ${(()=>{const r=confOn()&&se?(confDe(se.id)||{}).resp:'';return r==='confirmou'?'<span class="pill p-ok">Confirmou</span>':''})()}
     ${ok?`<span class="pill p-ok">Enviado</span><button class="lnk" style="color:var(--soft)" data-flembdes="${esc(p.id)}">Desfazer</button>`:''}
-    ${w?`<a class="lnk" style="font-weight:600;color:var(--acc);padding:8px 6px;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${w}?text=${encodeURIComponent(lembTexto(p,dt,se&&se.hora))}" data-flemb="${esc(p.id)}">${ok?'Lembrar de novo':'Lembrar'}</a>`:`<button class="lnk" data-fpac="${esc(p.id)}">Pôr celular</button>`}</li>`}).join('')}</ul>`:`<p class="vazio">Nenhuma sessão em ${esc(fmtD(dt))}.</p>`}</section>`}
+    ${w?`<a class="lnk" style="font-weight:600;color:var(--acc);padding:8px 6px;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${w}?text=${encodeURIComponent(lembTexto(p,dt,se&&se.hora))}" data-flemb="${esc(p.id)}" data-fconf="${esc(se?se.id:'')}">${ok?'Lembrar de novo':'Lembrar'}</a>`:`<button class="lnk" data-fpac="${esc(p.id)}">Pôr celular</button>`}</li>`}).join('')}</ul>`:`<p class="vazio">Nenhuma sessão em ${esc(fmtD(dt))}.</p>`}
+  ${(()=>{if(!confOn())return '';const d=FN.ses.filter(x=>x.data===dt&&x.conf==='desmarcou');return d.length?`<p class="soft" style="margin:12px 0 0"><span class="pill p-warn">Desmarcaram pelo link</span> ${d.map(x=>esc(nomePac(pacDe(x.pac)||{}))).join(', ')}. A sala foi liberada e a sessão ficou como falta não cobrada.</p>`:''})()}</section>`}
 function lembMsg(){form('Mensagem do lembrete',[{k:'msg',l:'Use {nome}, {dia} e {hora}: o sistema troca pelo primeiro nome, o dia e o horário do paciente.',t:'textarea'}],{msg:(FN.perfil||{}).msgLembrete||LEMB_PADRAO},
   o=>finPut('perfil','dados',Object.assign({},FN.perfil||{},{msgLembrete:o.msg&&o.msg!==LEMB_PADRAO?o.msg:''})))}
 const lembMarca=async(pid,on)=>{const k='lemb_'+lembData,env=Object.assign({},(FN.notas[k]||{}).env||{});if(on)env[pid]=new Date().toISOString();else delete env[pid];FN.notas[k]={env};render();await finPut('notas',k,{env})};
-document.addEventListener('click',e=>{if(!finDona())return;const a=e.target.closest&&e.target.closest('[data-flemb],[data-flembdes],[data-flembmsg]');if(!a)return;
+document.addEventListener('click',e=>{if(!finDona())return;const a=e.target.closest&&e.target.closest('[data-flemb],[data-flembdes],[data-flembmsg],[data-fconfon]');if(!a)return;
+  if(a.dataset.fconfon){write(()=>db.doc('config/geral').update({confirmaUids:firebase.firestore.FieldValue.arrayUnion(fbUser.uid)})).then(ok=>ok&&toast('Pronto: os próximos lembretes levam o link de confirmação.'));return}
   if(a.dataset.flembmsg)return lembMsg();if(a.dataset.flembdes)return lembMarca(a.dataset.flembdes,false);
+  if(confOn()&&a.dataset.flemb){e.preventDefault();const pid=a.dataset.flemb,p=pacDe(pid),dt=lembData,w=window.open('about:blank','_blank');
+    confLink(p,dt,a.dataset.fconf).then(url=>{if(!url){if(w)w.close();return}const h=a.href+encodeURIComponent('\n\nConfirme ou desmarque por aqui: '+url);
+      if(w){w.opener=null;w.location.href=h}else location.href=h;lembMarca(pid,true)});return}
   setTimeout(()=>lembMarca(a.dataset.flemb,true),300)});
 document.addEventListener('change',e=>{if(e.target.id==='flembd'&&finDona()){lembData=e.target.value||addDias(todayISO,1);render()}});
 /* Receita Saúde: arquivo de importação do Carnê-Leão Web (e-CAC > Carnê-Leão > Escrituração > Importar Escrituração).
@@ -1365,7 +1396,7 @@ function finAgendaHTML(){if(!agSem)agSem=segDe(parseD(mes===todayISO.slice(0,7)?
   const ses=FN.ses.filter(s=>s.data>=dias[0]&&s.data<=fimSem),semHora=[];
   const bloco=s=>{const p=pacDe(s.pac)||{nome:'(paciente apagado)'};let a=hm(s.hora||p.hora);if(a==null){semHora.push(s);return ''}let b=hm(s.fim);if(b==null||b<=a)b=a+50;
     const top=(Math.max(a,AG_INI*60)-AG_INI*60)/60*AG_PX,h=Math.max(22,(Math.min(b,AG_FIM*60)-Math.max(a,AG_INI*60))/60*AG_PX-2),fn=s.st==='fn';
-    return `<button data-fses="${esc(s.id)}" title="${esc(nomePac(p))} · ${fmtHm(a)} às ${fmtHm(b)}${s.salaNome?' · '+esc(s.salaNome):''}${s.st!=='ok'?' · '+esc(FIN_ST[s.st]):''}" style="position:absolute;left:3px;right:3px;top:${top}px;height:${h}px;min-height:0;padding:3px 6px;border:0;border-left:3px solid ${fn?'var(--soft)':cor(s.pac)};border-radius:6px;background:${fn?'var(--off)':`color-mix(in srgb,${cor(s.pac)} 15%,var(--card))`};color:${fn?'var(--soft)':'var(--ink)'};text-align:left;font-size:12px;line-height:1.25;overflow:hidden;${fn?'text-decoration:line-through;':''}">
+    return `<button data-fses="${esc(s.id)}" title="${esc(nomePac(p))} · ${fmtHm(a)} às ${fmtHm(b)}${s.salaNome?' · '+esc(s.salaNome):''}${s.st!=='ok'?' · '+esc(FIN_ST[s.st]):''}${s.conf==='confirmou'?' · confirmou':s.conf==='desmarcou'?' · desmarcou pelo link':''}" style="position:absolute;left:3px;right:3px;top:${top}px;height:${h}px;min-height:0;padding:3px 6px;border:0;border-left:3px solid ${fn?'var(--soft)':cor(s.pac)};border-radius:6px;background:${fn?'var(--off)':`color-mix(in srgb,${cor(s.pac)} 15%,var(--card))`};color:${fn?'var(--soft)':'var(--ink)'};text-align:left;font-size:12px;line-height:1.25;overflow:hidden;${fn?'text-decoration:line-through;':''}">
       <b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(nomePac(p))}</b><span style="white-space:nowrap;color:var(--soft)">${fmtHm(a)}–${fmtHm(b)} ${s.modo==='online'?'💻':s.sala?'🏠':''}${pago(s)?' <span title="pago">$✓</span>':''}${lemb(s)?' <span title="lembrete enviado">🔔</span>':''}${s.st==='fc'?' falta':''}</span></button>`};
   const cols=dias.map(d=>{const l=ses.filter(s=>s.data===d).map(bloco).join(''),fc=fechadoEm(d);
     return `<td style="position:relative;vertical-align:top;padding:0;border-left:1px solid var(--line);${d===todayISO?'background:var(--off);':''}">${fc?`<div style="position:absolute;inset:0;background:repeating-linear-gradient(135deg,var(--line) 0 6px,transparent 6px 12px);opacity:.6" title="${esc(fc.motivo||'Casa fechada')}"></div>`:''}
